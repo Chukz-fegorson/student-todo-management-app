@@ -1,52 +1,62 @@
 # Pushing StudyFlow v3
 
-## Current state
+## Status
+
+✅ **Branch `v3` has been pushed to GitHub.**
 
 - Local project: `C:\Users\chuks.omedo\Documents\Default Project\StudyFlow`
 - Branch: `v3`
-- Commit: `9bbaf47` - `v3: consolidate StudyFlow frontend, backend, database and docs`
+- Commit: `f115384` - `feat: one-click start/stop launchers and local resource sheet`
 - Remote: `https://github.com/Chukz-fegorson/student-todo-management-app.git`
-- Status: committed locally, **not pushed**
-
-The push was blocked on the corporate network by Windows schannel certificate
-revocation checks (`CRYPT_E_REVOCATION_OFFLINE`). Git has been switched to the
-OpenSSL backend locally, which can reach GitHub from this machine, but the
-credential sign-in still requires network access that permits GitHub OAuth.
+- GitHub branch: `https://github.com/Chukz-fegorson/student-todo-management-app/tree/v3`
 
 `server/.env` and all local tool/database folders are git-ignored, so no secrets
 or binaries are in the commit.
 
-## Push from outside this network
+## What made the push work from this network
 
-Open PowerShell and run:
+This PC uses a corporate proxy. Git's OpenSSL backend needs the proxy as an
+environment variable; it does **not** read the IE proxy settings automatically.
+
+The working command was:
+
+```powershell
+$env:http_proxy="http://trendgate.interswitchng.com:8080"
+$env:https_proxy="http://trendgate.interswitchng.com:8080"
+cd "C:\Users\chuks.omedo\Documents\Default Project\StudyFlow"
+git push -u origin v3
+```
+
+Git is configured with:
+
+- `http.sslBackend=openssl`
+- `credential.helper=manager` (Git Credential Manager)
+
+## Future pushes from this network
+
+Set the proxy variables first, then push:
+
+```powershell
+$env:http_proxy="http://trendgate.interswitchng.com:8080"
+$env:https_proxy="http://trendgate.interswitchng.com:8080"
+cd "C:\Users\chuks.omedo\Documents\Default Project\StudyFlow"
+git push
+```
+
+If Git Credential Manager asks you to sign in, approve the browser window.
+
+## Future pushes from a network without a proxy
+
+From most home/mobile networks you can simply run:
 
 ```powershell
 cd "C:\Users\chuks.omedo\Documents\Default Project\StudyFlow"
-C:\Users\chuks.omedo\AppData\Local\Programs\Git-StudyFlow\cmd\git.exe push -u origin v3
+git push
 ```
 
-Git is already configured with:
-
-- `http.sslBackend=openssl`
-- `credential.helper=manager`
-
-Git Credential Manager will open a browser window. Sign in as
-`Chukz-fegorson` and approve access. When it finishes, the branch is available
-at:
-
-```text
-https://github.com/Chukz-fegorson/student-todo-management-app/tree/v3
-```
-
-If the browser flow is unavailable, create a fine-grained token with
+If authentication fails, create a fine-grained GitHub token with
 `Contents: Read and write` for this repository and use it as the password when
-Git prompts:
-
-```powershell
-git push https://<TOKEN>@github.com/Chukz-fegorson/student-todo-management-app.git v3
-```
-
-Do not save the token in the remote URL permanently.
+Git prompts.
 
 ## Push from another machine using the bundle
 
@@ -65,16 +75,26 @@ git remote set-url origin https://github.com/Chukz-fegorson/student-todo-managem
 git push -u origin v3
 ```
 
-## Verify after pushing
+## Verify the branch on GitHub
 
 ```powershell
 git ls-remote --heads origin v3
 ```
 
-Expected: a line ending in `refs/heads/v3`.
+Expected output:
 
-Then confirm the GitHub branch page shows 112 tracked files and the
-`docs/CONSOLIDATION_PLAN.md` file.
+```text
+f115384abfff3566df5a74abc918c2757225f8de	refs/heads/v3
+```
+
+Then open:
+
+```text
+https://github.com/Chukz-fegorson/student-todo-management-app/tree/v3
+```
+
+The branch should contain 112 tracked files including
+`docs/CONSOLIDATION_PLAN.md` and `docs/LOCAL_RESOURCES.md`.
 
 ## Running the app locally
 
@@ -82,6 +102,8 @@ Then confirm the GitHub branch page shows 112 tracked files and the
 cd "C:\Users\chuks.omedo\Documents\Default Project\StudyFlow"
 npm run dev
 ```
+
+Or double-click the `StudyFlow` shortcut on the Desktop.
 
 `npm run dev` starts the local PostgreSQL cluster if it is stopped, starts the
 backend on port 4000, waits for `/health`, then starts Vite on port 5173.

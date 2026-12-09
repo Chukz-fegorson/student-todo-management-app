@@ -175,6 +175,7 @@ The current local development values are `school-test-2026`,
 ## Documentation
 
 - `docs/CONSOLIDATION_PLAN.md` - what was recovered, merged and how to run it
+- `docs/PUSH_INSTRUCTIONS.md` - how to publish branch `v3` from outside this network
 - `docs/V1_TO_V2.md` - v1 to v2 architecture comparison
 - `CHANGELOG.md` - release notes
 - `docs/00_PROJECT_TRAIL_OVERVIEW.md` ... `docs/06_PHASE0_EXECUTION_PLAN.md`

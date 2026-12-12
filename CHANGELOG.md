@@ -20,6 +20,13 @@ This release log complements the deeper engineering trail in `docs/03_CHANGE_REQ
 - v2 modular-server tests moved to `archive/` as future refactor specifications
 - rotated local `JWT_SECRET`, disabled `AUTH_DEBUG_RESET`, added explicit CORS origins
 
+## [Unreleased] Admin platform and planning
+
+### Added
+
+- `docs/MASTER_PLAN.md` - consolidated product roadmap, business model and deployment levels (MVP, Production, Live at scale)
+- `docs/ADMIN_PAGE_PLAN.md` - implementation plan for the platform admin role, DB-backed signup keys, user suspension and audit log
+
 ## [Unreleased]
 
 ### Added

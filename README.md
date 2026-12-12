@@ -175,7 +175,10 @@ The current local development values are `school-test-2026`,
 ## Documentation
 
 - `docs/CONSOLIDATION_PLAN.md` - what was recovered, merged and how to run it
-- `docs/PUSH_INSTRUCTIONS.md` - how to publish branch `v3` from outside this network
+- `docs/MASTER_PLAN.md` - consolidated product roadmap, business model and deployment levels
+- `docs/ADMIN_PAGE_PLAN.md` - admin platform implementation plan
+- `docs/PUSH_INSTRUCTIONS.md` - how to publish branch `v3` from this network
 - `docs/V1_TO_V2.md` - v1 to v2 architecture comparison
+- `docs/LOCAL_RESOURCES.md` - full local setup and resource sheet
 - `CHANGELOG.md` - release notes
 - `docs/00_PROJECT_TRAIL_OVERVIEW.md` ... `docs/06_PHASE0_EXECUTION_PLAN.md`

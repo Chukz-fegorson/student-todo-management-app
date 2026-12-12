@@ -10,6 +10,7 @@ const AuthPage = lazy(() => import("./pages/AuthPage"));
 const StudentApp = lazy(() => import("./pages/StudentApp"));
 const SchoolDashboard = lazy(() => import("./pages/SchoolDashboard"));
 const ParentDashboard = lazy(() => import("./pages/ParentDashboard"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AccountModal = lazy(() => import("./components/AccountModal"));
 
 const SHELL_SUBTITLES = {
@@ -18,6 +19,7 @@ const SHELL_SUBTITLES = {
   school: "Improve outcomes and fee collection with less operational chaos.",
   state: "Spot school and LGA risk before weak performance spreads.",
   federal: "See intervention needs across states before failure compounds.",
+  admin: "Manage platform access, keys, and oversight from one place.",
 };
 
 const SHELL_SUMMARIES = {
@@ -31,6 +33,8 @@ const SHELL_SUMMARIES = {
     "Track school performance, engagement, and emerging pressure points across your state without losing the local context needed for action.",
   federal:
     "Compare state-level signals, surface weak spots early, and keep intervention planning connected to what is happening on the ground.",
+  admin:
+    "Control signup keys, monitor accounts, review audit logs and keep the platform secure without editing config files.",
 };
 
 const SHELL_HEADLINES = {
@@ -39,6 +43,7 @@ const SHELL_HEADLINES = {
   school: "Run academics and revenue from one cleaner control surface.",
   state: "Find intervention needs before school-level problems spread.",
   federal: "See where national intervention is needed before failure scales.",
+  admin: "Operate the platform with confidence.",
 };
 
 const SHELL_FOCUS_AREAS = {
@@ -47,6 +52,7 @@ const SHELL_FOCUS_AREAS = {
   school: ["Student outcomes", "Revenue flow", "Operational clarity"],
   state: ["School risk", "LGA hotspots", "Intervention queue"],
   federal: ["National signals", "State comparison", "Intervention priorities"],
+  admin: ["Signup keys", "User access", "Audit log"],
 };
 
 function WorkspaceFallback({ title = "Loading workspace", message }) {
@@ -279,9 +285,10 @@ export default function App() {
     return next;
   }
 
-  // One app, two role-led dashboard experiences.
+  // One app, role-led dashboard experiences.
   const isStudent = user.role === "student";
   const isParent = user.role === "parent";
+  const isAdmin = user.role === "admin";
   const roleLabel = ROLE_LABELS[user.role] || "User";
   const shellSubtitle = SHELL_SUBTITLES[user.role] || "StudyFlow workspace";
   const shellSummary = SHELL_SUMMARIES[user.role] || "StudyFlow workspace";
@@ -423,6 +430,12 @@ export default function App() {
             />
           ) : isParent ? (
             <ParentDashboard
+              user={user}
+              navRoute={navRoute}
+              onNavigate={handleNavigate}
+            />
+          ) : isAdmin ? (
+            <AdminDashboard
               user={user}
               navRoute={navRoute}
               onNavigate={handleNavigate}

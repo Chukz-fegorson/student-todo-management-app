@@ -12,6 +12,7 @@ import "./styles/interaction.css";
 import "./styles/community.css";
 import "./styles/commerce.css";
 import "./styles/courses.css";
+import "./styles/admin.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <StrictMode>

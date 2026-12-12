@@ -26,6 +26,13 @@ This release log complements the deeper engineering trail in `docs/03_CHANGE_REQ
 
 - `docs/MASTER_PLAN.md` - consolidated product roadmap, business model and deployment levels (MVP, Production, Live at scale)
 - `docs/ADMIN_PAGE_PLAN.md` - implementation plan for the platform admin role, DB-backed signup keys, user suspension and audit log
+- admin role with env-based bootstrap (`ADMIN_EMAIL`/`ADMIN_PASSWORD`)
+- DB-backed signup keys with role/state/school scope, expiry, max uses and usage history
+- user suspension / reactivation with audit trail and last-admin protection
+- school suspension / reactivation and owner reassignment
+- admin endpoints for role change and password-reset link generation
+- platform-wide audit log with CSV export
+- responsive pass for the Collaboration Hub modal and tabs
 
 ## [Unreleased]
 

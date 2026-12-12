@@ -106,12 +106,13 @@ New table `sf_signup_key_uses`:
 
 ---
 
-## 4. Phase 2 scope (after review)
+## 4. Phase 2 scope (completed)
 
-- User management: search/filter, role change, password reset trigger
-- School management: list, suspend, merge duplicates, reassign owner
-- Platform-wide audit viewer with filters and CSV export
-- Admin-only dashboard metrics
+- ✅ User management: search/filter, role change, password reset trigger
+- ✅ School management: list, suspend/reactivate, reassign owner
+- ✅ Platform-wide audit viewer with filters and CSV export
+- ⏳ Merge duplicate schools — deferred until after pilot feedback
+- ⏳ Admin-only dashboard metrics — deferred to Phase 3
 
 ---
 

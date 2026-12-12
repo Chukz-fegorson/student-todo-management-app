@@ -11,6 +11,7 @@ const {
   registerCommerceFeedRoutes,
 } = require("./commerceFeed");
 const { registerParentRoutes } = require("./parentRoutes");
+const { registerAdminRoutes } = require("./adminRoutes");
 
 // This file is the main StudyFlow API server.
 // Think of it as the "school principal" that coordinates auth, tasks,
@@ -23,6 +24,7 @@ const ROLE = Object.freeze({
   SCHOOL: "school",
   STATE: "state",
   FEDERAL: "federal",
+  ADMIN: "admin",
 });
 
 const STATUS = Object.freeze({
@@ -169,6 +171,14 @@ function normalizeEmail(value) {
   return normalizeText(value).toLowerCase();
 }
 
+async function hashPassword(plainPassword) {
+  return bcrypt.hash(plainPassword, 10);
+}
+
+async function verifyPassword(plainPassword, passwordHash) {
+  return bcrypt.compare(plainPassword, passwordHash);
+}
+
 function getRequiredSignupKey(role) {
   // Non-student roles need invite keys from environment config.
   const envName = NON_STUDENT_SIGNUP_ENV_BY_ROLE[role];
@@ -177,11 +187,65 @@ function getRequiredSignupKey(role) {
   return key || null;
 }
 
-function validatePrivilegedSignupKey(role, providedKey) {
-  if (role === ROLE.STUDENT || role === ROLE.PARENT) return { ok: true };
+async function validatePrivilegedSignupKey(role, providedKey, {
+  stateName = null,
+  schoolId = null,
+  requestIp = null,
+} = {}) {
+  if (role === ROLE.STUDENT || role === ROLE.PARENT || role === ROLE.ADMIN) {
+    return { ok: true };
+  }
 
-  const requiredKey = getRequiredSignupKey(role);
+  const normalizedProvidedKey = normalizeText(providedKey);
   const roleLabel = ROLE_SIGNUP_LABELS[role] || "Privileged";
+
+  // 1. Try a database-backed signup key first.
+  if (normalizedProvidedKey) {
+    const keyHash = crypto
+      .createHash("sha256")
+      .update(normalizedProvidedKey)
+      .digest("hex");
+
+    const keyResult = await pool.query(
+      `
+        SELECT *
+        FROM sf_signup_keys
+        WHERE key_hash = $1
+          AND role = $2
+          AND revoked_at IS NULL
+          AND (expires_at IS NULL OR expires_at > NOW())
+          AND (max_uses IS NULL OR use_count < max_uses)
+      `,
+      [keyHash, role]
+    );
+
+    const dbKey = keyResult.rows[0];
+    if (dbKey) {
+      // Scope checks.
+      if (role === ROLE.STATE && dbKey.state_name) {
+        const providedState = normalizeText(stateName).toLowerCase();
+        if (providedState !== dbKey.state_name.toLowerCase()) {
+          return {
+            ok: false,
+            error: `${roleLabel} signup key is not valid for this state`,
+          };
+        }
+      }
+      if (role === ROLE.SCHOOL && dbKey.school_id) {
+        if (schoolId !== dbKey.school_id) {
+          return {
+            ok: false,
+            error: `${roleLabel} signup key is not valid for this school`,
+          };
+        }
+      }
+
+      return { ok: true, signupKeyId: dbKey.id, requestIp };
+    }
+  }
+
+  // 2. Fallback to environment-based shared keys (legacy / pilot mode).
+  const requiredKey = getRequiredSignupKey(role);
 
   if (!requiredKey) {
     return {
@@ -190,7 +254,7 @@ function validatePrivilegedSignupKey(role, providedKey) {
     };
   }
 
-  if (requiredKey !== providedKey) {
+  if (requiredKey !== normalizedProvidedKey) {
     return {
       ok: false,
       error: `${roleLabel} signup key is invalid`,
@@ -388,6 +452,7 @@ function mapUser(row, options = {}) {
     name: row.name,
     email: row.email,
     role: row.role,
+    status: row.status || "active",
     schoolId: row.school_id || null,
     schoolName: row.school_name || null,
     stateName: row.state_name || row.school_state_name || null,
@@ -2125,7 +2190,10 @@ async function bootstrapSchema() {
       state_name TEXT NOT NULL,
       lga_name TEXT NOT NULL,
       owner_user_id UUID,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+      suspended_reason TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_sf_schools_unique_name_scope
@@ -2549,9 +2617,12 @@ async function bootstrapSchema() {
 
     ALTER TABLE sf_users
       ADD CONSTRAINT sf_users_role_check
-      CHECK (role IN ('student', 'parent', 'school', 'state', 'federal'));
+      CHECK (role IN ('student', 'parent', 'school', 'state', 'federal', 'admin'));
 
     ALTER TABLE sf_users
+      ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'suspended')),
+      ADD COLUMN IF NOT EXISTS suspended_reason TEXT,
       ADD COLUMN IF NOT EXISTS bio TEXT,
       ADD COLUMN IF NOT EXISTS avatar_url TEXT,
       ADD COLUMN IF NOT EXISTS phone TEXT,
@@ -2567,6 +2638,16 @@ async function bootstrapSchema() {
       ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS parent_link_code TEXT,
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+    ALTER TABLE sf_schools
+      ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'suspended')),
+      ADD COLUMN IF NOT EXISTS suspended_reason TEXT,
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+    DROP INDEX IF EXISTS idx_sf_schools_status;
+    CREATE INDEX IF NOT EXISTS idx_sf_schools_status
+      ON sf_schools(status);
 
     ALTER TABLE sf_action_items
       ADD COLUMN IF NOT EXISTS client_key TEXT;
@@ -2758,6 +2839,45 @@ async function bootstrapSchema() {
         ON sf_course_assessments(due_at)
     `,
   });
+
+  // Admin platform schema: signup keys and key-use history.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS sf_signup_keys (
+      id UUID PRIMARY KEY,
+      role TEXT NOT NULL CHECK (role IN ('school', 'state', 'federal')),
+      key_hash TEXT NOT NULL UNIQUE,
+      key_label TEXT,
+      state_name TEXT,
+      school_id UUID REFERENCES sf_schools(id) ON DELETE SET NULL,
+      expires_at TIMESTAMPTZ,
+      max_uses INTEGER,
+      use_count INTEGER NOT NULL DEFAULT 0,
+      revoked_at TIMESTAMPTZ,
+      created_by_user_id UUID REFERENCES sf_users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sf_signup_keys_role
+      ON sf_signup_keys(role);
+    CREATE INDEX IF NOT EXISTS idx_sf_signup_keys_created_at
+      ON sf_signup_keys(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_sf_signup_keys_revoked
+      ON sf_signup_keys(revoked_at, expires_at);
+
+    CREATE TABLE IF NOT EXISTS sf_signup_key_uses (
+      id UUID PRIMARY KEY,
+      signup_key_id UUID NOT NULL REFERENCES sf_signup_keys(id) ON DELETE CASCADE,
+      used_by_user_id UUID NOT NULL REFERENCES sf_users(id) ON DELETE CASCADE,
+      used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      request_ip TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sf_signup_key_uses_key_id
+      ON sf_signup_key_uses(signup_key_id, used_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_sf_signup_key_uses_user
+      ON sf_signup_key_uses(used_by_user_id);
+  `);
 }
 
 const allowList = (process.env.CORS_ORIGINS || "")
@@ -2799,6 +2919,9 @@ const auth = asyncRoute(async (req, res, next) => {
 
   const user = await findUserById(payload.id);
   if (!user) return res.status(401).json({ error: "Invalid token" });
+  if (user.status === "suspended") {
+    return res.status(403).json({ error: "Account suspended. Contact support." });
+  }
 
   req.user = user;
   return next();
@@ -2878,7 +3001,25 @@ app.post(
       return res.status(400).json({ error: "Missing required fields" });
     }
 
-    const privilegedCheck = validatePrivilegedSignupKey(role, providedSignupKey);
+    // Resolve scope fields early so signup-key validation can check them.
+    let schoolId = normalizeOptionalText(req.body.schoolId);
+    let stateName = normalizeOptionalText(req.body.stateName || req.body.state);
+    let lgaName = normalizeOptionalText(req.body.lgaName || req.body.lga);
+    let gradeLevel = normalizeOptionalText(req.body.grade);
+    const relationshipLabel = normalizeOptionalText(req.body.relationshipLabel);
+    const addressLine = normalizeOptionalText(
+      req.body.addressLine || req.body.location
+    );
+
+    const privilegedCheck = await validatePrivilegedSignupKey(
+      role,
+      providedSignupKey,
+      {
+        stateName,
+        schoolId,
+        requestIp: requestIp(req),
+      }
+    );
     if (!privilegedCheck.ok) {
       recordAuthFailure(rateKey);
       return res.status(403).json({ error: privilegedCheck.error });
@@ -2893,14 +3034,9 @@ app.post(
       return res.status(409).json({ error: "Email already registered" });
     }
 
-    let schoolId = null;
-    let stateName = normalizeOptionalText(req.body.stateName || req.body.state);
-    let lgaName = normalizeOptionalText(req.body.lgaName || req.body.lga);
-    let gradeLevel = normalizeOptionalText(req.body.grade);
-    const relationshipLabel = normalizeOptionalText(req.body.relationshipLabel);
-    const addressLine = normalizeOptionalText(
-      req.body.addressLine || req.body.location
-    );
+    // Clear the initial optional value so the role-specific logic below
+    // reassigns it properly (school registration may create a new school).
+    schoolId = null;
 
     if (role === ROLE.STUDENT) {
       const requestedSchoolId = normalizeOptionalText(req.body.schoolId);
@@ -3021,6 +3157,26 @@ app.post(
           WHERE id = $2
         `,
         [userId, schoolId]
+      );
+    }
+
+    // Record usage of a database-backed signup key.
+    if (privilegedCheck.signupKeyId) {
+      await pool.query(
+        `
+          INSERT INTO sf_signup_key_uses (
+            id, signup_key_id, used_by_user_id, used_at, request_ip
+          ) VALUES ($1, $2, $3, $4, $5)
+        `,
+        [makeId(), privilegedCheck.signupKeyId, userId, nowIso(), requestIp(req)]
+      );
+      await pool.query(
+        `
+          UPDATE sf_signup_keys
+          SET use_count = use_count + 1, updated_at = $1
+          WHERE id = $2
+        `,
+        [nowIso(), privilegedCheck.signupKeyId]
       );
     }
 
@@ -3175,6 +3331,24 @@ app.post(
         metadata: { email: user.email },
       });
       return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    if (user.status === "suspended") {
+      recordAuthFailure(rateKey);
+      safeAudit({
+        actorUserId: user.id,
+        actorRole: user.role,
+        eventType: "auth.login",
+        status: "rejected",
+        entityType: "user",
+        entityId: user.id,
+        summary: "Login failed: account suspended.",
+        requestMethod: req.method,
+        requestPath: req.originalUrl || req.path,
+        requestIp: requestIp(req),
+        metadata: { email: user.email },
+      });
+      return res.status(403).json({ error: "Account suspended. Contact support." });
     }
 
     const token = signToken(user.id);
@@ -6995,6 +7169,24 @@ registerParentRoutes({
   requestIp,
 });
 
+registerAdminRoutes({
+  app,
+  pool,
+  auth,
+  requireRole,
+  ROLE,
+  asyncRoute,
+  normalizeText,
+  normalizeOptionalText,
+  makeId,
+  nowIso,
+  requestIp,
+  safeAudit,
+  hashResetToken,
+  RESET_PASSWORD_TOKEN_TTL_MINUTES,
+  APP_BASE_URL,
+});
+
 app.use((err, req, res, _next) => {
   if (
     err &&
@@ -7008,9 +7200,64 @@ app.use((err, req, res, _next) => {
   return res.status(500).json({ error: "Internal server error" });
 });
 
+async function bootstrapFirstAdmin() {
+  const adminEmail = normalizeEmail(process.env.ADMIN_EMAIL);
+  const adminPassword = normalizeText(process.env.ADMIN_PASSWORD);
+  if (!adminEmail || !adminPassword) return;
+
+  const existing = await pool.query(
+    "SELECT * FROM sf_users WHERE email = $1 LIMIT 1",
+    [adminEmail]
+  );
+
+  if (existing.rows.length) {
+    const user = existing.rows[0];
+    if (user.role !== ROLE.ADMIN) {
+      await pool.query(
+        "UPDATE sf_users SET role = $1, updated_at = $2 WHERE id = $3",
+        [ROLE.ADMIN, nowIso(), user.id]
+      );
+      console.log(`[admin] Promoted ${adminEmail} to admin role`);
+    }
+    // If password differs, update it so the env password always works.
+    const passwordMatches = await verifyPassword(adminPassword, user.password_hash);
+    if (!passwordMatches) {
+      const newHash = await hashPassword(adminPassword);
+      await pool.query(
+        "UPDATE sf_users SET password_hash = $1, updated_at = $2 WHERE id = $3",
+        [newHash, nowIso(), user.id]
+      );
+      console.log(`[admin] Updated password for ${adminEmail}`);
+    }
+    return;
+  }
+
+  const userId = makeId();
+  const passwordHash = await hashPassword(adminPassword);
+  await pool.query(
+    `
+      INSERT INTO sf_users (
+        id, name, email, password_hash, role, status, created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `,
+    [
+      userId,
+      "Platform Administrator",
+      adminEmail,
+      passwordHash,
+      ROLE.ADMIN,
+      "active",
+      nowIso(),
+      nowIso(),
+    ]
+  );
+  console.log(`[admin] Created first admin account: ${adminEmail}`);
+}
+
 async function start() {
   await bootstrapSchema();
   await bootstrapCommerceFeedSchema(pool);
+  await bootstrapFirstAdmin();
   const port = Number(process.env.PORT) || 4000;
   app.listen(port, () => {
     console.log(`StudyFlow backend running on http://localhost:${port}`);

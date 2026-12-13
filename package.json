@@ -14,7 +14,7 @@
     "db:stop": "powershell -ExecutionPolicy Bypass -File scripts/stop-db.ps1",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test tests/adminHelpers.test.js tests/calendar.test.js tests/collaborationHelpers.test.js tests/helpers.test.js tests/navigation.test.js tests/notificationSummary.test.js tests/paystack.test.js tests/storage.test.js tests/api/authAndFees.test.js",
+    "test": "node --test tests/adminHelpers.test.js tests/calendar.test.js tests/collaborationHelpers.test.js tests/helpers.test.js tests/navigation.test.js tests/notificationSummary.test.js tests/opay.test.js tests/paystack.test.js tests/storage.test.js tests/api/authAndFees.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

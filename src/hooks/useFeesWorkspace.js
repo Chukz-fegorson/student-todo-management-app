@@ -223,6 +223,25 @@ export function useFeesWorkspace({ user, navRoute }) {
     [selectedPlans]
   );
   const onlineCheckoutReady = Boolean(paymentProviderStatus?.available);
+  const availableProviders = useMemo(() => {
+    const providers = Array.isArray(paymentProviderStatus?.providers)
+      ? paymentProviderStatus.providers
+      : [];
+    if (
+      providers.length === 0 &&
+      paymentProviderStatus?.provider
+    ) {
+      return [
+        {
+          provider: paymentProviderStatus.provider,
+          mode: paymentProviderStatus.mode,
+          available: paymentProviderStatus.available,
+        },
+      ];
+    }
+    return providers.filter((p) => p.available);
+  }, [paymentProviderStatus]);
+  const defaultPaymentProvider = availableProviders[0]?.provider || "";
 
   useEffect(() => {
     if (!isStudent || !checkoutPaymentByInvoiceId.size) return;
@@ -407,6 +426,7 @@ export function useFeesWorkspace({ user, navRoute }) {
       const draft = getPaymentDraft(invoice || { id: invoiceId, title: "" });
       const paidForLabel = String(draft.paidForLabel || "").trim();
       const notes = String(draft.notes || "").trim();
+      const paymentProvider = String(draft.paymentProvider || defaultPaymentProvider || "").trim();
 
       if (!paidForLabel) {
         setError("Tell the school what this payment is for.");
@@ -418,6 +438,10 @@ export function useFeesWorkspace({ user, navRoute }) {
         );
         return;
       }
+      if (!paymentProvider) {
+        setError("Choose a payment provider before starting checkout.");
+        return;
+      }
 
       try {
         setBusy(true);
@@ -425,6 +449,7 @@ export function useFeesWorkspace({ user, navRoute }) {
         const response = await apiPost(`/fees/invoices/${invoiceId}/checkout`, {
           notes: notes || null,
           paidForLabel,
+          provider: paymentProvider,
         });
         const payment = response?.payment || null;
         if (payment) {
@@ -452,7 +477,15 @@ export function useFeesWorkspace({ user, navRoute }) {
         setBusy(false);
       }
     },
-    [getPaymentDraft, invoices, loadData, onlineCheckoutReady, openCheckoutWindow, updatePaymentDraft]
+    [
+      defaultPaymentProvider,
+      getPaymentDraft,
+      invoices,
+      loadData,
+      onlineCheckoutReady,
+      openCheckoutWindow,
+      updatePaymentDraft,
+    ]
   );
 
   const reconcilePayment = useCallback(
@@ -689,6 +722,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     activeInvoiceByPlanId,
     addReceiptFiles,
     addReceiptUrl,
+    availableProviders,
     busy,
     canManageFees,
     confirmPayment,
@@ -696,6 +730,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     createInvoices,
     createPlan,
     createStudentInvoiceFromPlans,
+    defaultPaymentProvider,
     error,
     getPaymentDraft,
     invoices,

@@ -21,6 +21,7 @@ const { registerCoursesRoutes } = require("./routes/courses");
 const { registerDirectoryRoutes } = require("./routes/directory");
 const { registerSystemRoutes } = require("./routes/system");
 const { paystack } = require("./paystack");
+const { opay } = require("./opay");
 
 // This file is the main StudyFlow API server.
 // Think of it as the "school principal" that coordinates auth, tasks,
@@ -3166,7 +3167,7 @@ registerCommerceFeedRoutes({
   ROLE,
   notifyUsers: safeNotify,
   auditEvent: safeAudit,
-  paymentRail: paystack,
+  paymentRails: { paystack, opay },
 });
 
 registerParentRoutes({

@@ -1,0 +1,19 @@
+{
+  "name": "StudyFlow",
+  "short_name": "StudyFlow",
+  "description": "Education operations platform for Nigerian schools.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d111c",
+  "theme_color": "#0d111c",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

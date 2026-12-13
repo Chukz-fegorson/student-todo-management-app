@@ -387,9 +387,11 @@ export default function FeesWorkspace({ user, navRoute }) {
     canManageFees,
     confirmPayment,
     confirmedPayments,
+    availableProviders,
     createInvoices,
     createPlan,
     createStudentInvoiceFromPlans,
+    defaultPaymentProvider,
     error,
     getPaymentDraft,
     invoices,
@@ -402,7 +404,6 @@ export default function FeesWorkspace({ user, navRoute }) {
     onlineCheckoutReady,
     openCheckoutWindow,
     paidInvoiceByPlanId,
-    paymentProviderStatus,
     pendingPayments,
     pendingCheckoutPayments,
     planForm,
@@ -462,7 +463,7 @@ export default function FeesWorkspace({ user, navRoute }) {
             <span className="module-highlight-pill">
               {isStudent
                 ? onlineCheckoutReady
-                  ? `Online checkout ready${paymentProviderStatus?.provider ? ` (${paymentProviderStatus.provider})` : ""}`
+                  ? `Online checkout ready (${availableProviders.map((p) => p.provider).join(", ")})`
                   : "Manual receipt flow active"
                 : `${pendingCheckoutPayments.length} online checkout${pendingCheckoutPayments.length === 1 ? "" : "s"} in progress`}
             </span>
@@ -743,7 +744,7 @@ export default function FeesWorkspace({ user, navRoute }) {
               String(paymentDraft.paidForLabel || "").trim() && receiptEvidenceCount
             );
             const submitButtonDisabled = isOnlineDraft
-              ? busy || (!onlineCheckoutReady && !hasCheckout)
+              ? busy || (!onlineCheckoutReady && !hasCheckout) || (!hasCheckout && !paymentDraft.paymentProvider)
               : busy || !manualPaymentReady;
             const submitButtonTitle = isOnlineDraft
               ? !onlineCheckoutReady && !hasCheckout
@@ -832,17 +833,21 @@ export default function FeesWorkspace({ user, navRoute }) {
                       >
                         <select
                           value={paymentDraft.paymentMethod}
-                          onChange={(event) =>
-                            updatePaymentDraft(invoice.id, {
-                              paymentMethod: event.target.value,
-                            })
-                          }
+                          onChange={(event) => {
+                            const method = event.target.value;
+                            const patch = { paymentMethod: method };
+                            if (method === "on_platform") {
+                              patch.paymentProvider =
+                                paymentDraft.paymentProvider || defaultPaymentProvider || "";
+                            } else {
+                              patch.paymentProvider = "";
+                            }
+                            updatePaymentDraft(invoice.id, patch);
+                          }}
                         >
                           <option value="transfer">Transfer</option>
                           <option value="cash">Cash</option>
-                          <option value="on_platform">
-                            Online checkout{paymentProviderStatus?.provider ? ` (${paymentProviderStatus.provider})` : ""}
-                          </option>
+                          <option value="on_platform">Online checkout</option>
                         </select>
                         <input
                           disabled={isOnlineDraft}
@@ -859,6 +864,29 @@ export default function FeesWorkspace({ user, navRoute }) {
                           }
                         />
                       </div>
+                      {isOnlineDraft && availableProviders.length > 1 && (
+                        <select
+                          value={paymentDraft.paymentProvider || defaultPaymentProvider || ""}
+                          onChange={(event) =>
+                            updatePaymentDraft(invoice.id, {
+                              paymentProvider: event.target.value,
+                            })
+                          }
+                        >
+                          {availableProviders.map((provider) => (
+                            <option key={provider.provider} value={provider.provider}>
+                              Pay with {provider.provider}
+                              {provider.provider === "opay" ? " (card, transfer, OPay wallet)" : ""}
+                              {provider.provider === "paystack" ? " (card, bank, USSD)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {isOnlineDraft && availableProviders.length === 1 && (
+                        <div className="panel-hint">
+                          Checkout powered by {availableProviders[0].provider}.
+                        </div>
+                      )}
                       <textarea
                         placeholder="Optional notes for school cashier..."
                         value={paymentDraft.notes}

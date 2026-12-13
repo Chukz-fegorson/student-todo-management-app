@@ -602,6 +602,23 @@
   font-size: 0.8rem;
   padding-top: 2rem;
   border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.auth-landing-pricing-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  max-width: 52ch;
+  margin: 1.25rem auto 0;
+  text-align: center;
+}
+
+.auth-landing-pricing-hint-footer {
+  color: #a8c4ff;
+  font-weight: 500;
 }
 
 /* Problem cards */

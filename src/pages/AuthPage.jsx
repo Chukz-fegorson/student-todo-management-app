@@ -560,11 +560,19 @@ function LandingPanel({ onSignIn, onGetStarted }) {
                 Sign in to my account
               </button>
             </div>
+            <p className="auth-landing-pricing-hint">
+              StudyFlow is built for schools that are serious about running smoothly.
+              Pricing is tailored to your size — and it pays for itself in recovered fees,
+              saved staff hours, and happier parents.
+            </p>
           </div>
         </ScrollReveal>
 
         <footer className="auth-landing-footer">
           © {new Date().getFullYear()} StudyFlow. Built for Nigerian education.
+          <span className="auth-landing-pricing-hint-footer">
+            Affordable school-wide plans. No hidden charges.
+          </span>
         </footer>
       </div>
     </section>

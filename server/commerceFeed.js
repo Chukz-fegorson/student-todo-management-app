@@ -1190,7 +1190,9 @@ function registerCommerceFeedRoutes({
   notifyUsers = null,
   auditEvent = null,
   paymentRail = null,
+  paymentRails = null,
 }) {
+  const normalizedPaymentRails = paymentRails || (paymentRail ? { [paymentRail.getStatus?.().provider || "paystack"]: paymentRail } : {});
   const safeNotify =
     typeof notifyUsers === "function"
       ? (userIds, payload) => {
@@ -1235,8 +1237,12 @@ function registerCommerceFeedRoutes({
       });
   };
 
-  const onlineCheckoutReady =
-    paymentRail && typeof paymentRail.isReady === "function" && paymentRail.isReady();
+  const availablePaymentRails = Object.fromEntries(
+    Object.entries(normalizedPaymentRails).filter(([, rail]) =>
+      typeof rail.isReady === "function" ? rail.isReady() : false
+    )
+  );
+  const onlineCheckoutReady = Object.keys(availablePaymentRails).length > 0;
 
   function mapPaymentRow(row, actor) {
     const isStudent = actor && actor.role === ROLE.STUDENT;
@@ -1254,6 +1260,14 @@ function registerCommerceFeedRoutes({
       status,
       paymentMethod: row.payment_method || "transfer",
       paymentProvider: row.payment_provider || null,
+      providerStatus:
+        row.status === "CheckoutPending"
+          ? "pending"
+          : row.status === "Confirmed"
+          ? "success"
+          : row.status === "Rejected"
+          ? "failed"
+          : "",
       providerReference: row.provider_reference || "",
       checkoutUrl: row.checkout_url || "",
       checkoutAccessCode: row.access_code || "",
@@ -1397,10 +1411,15 @@ function registerCommerceFeedRoutes({
     auth,
     requireRole([ROLE.STUDENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
     asyncRoute(async (req, res) => {
-      const status = paymentRail?.getStatus
-        ? paymentRail.getStatus()
-        : { available: false, provider: null, mode: null };
-      return res.json(status);
+      const providers = Object.values(normalizedPaymentRails)
+        .filter((rail) => typeof rail.getStatus === "function")
+        .map((rail) => rail.getStatus());
+      const readyProviders = providers.filter((p) => p.available);
+      return res.json({
+        available: readyProviders.length > 0,
+        providers,
+        defaultProvider: readyProviders[0]?.provider || null,
+      });
     })
   );
 
@@ -2212,6 +2231,17 @@ function registerCommerceFeedRoutes({
         });
       }
 
+      const requestedProvider = normalizeText(req.body.provider).toLowerCase();
+      const selectedRail =
+        (requestedProvider && availablePaymentRails[requestedProvider]) ||
+        Object.values(availablePaymentRails)[0];
+      if (!selectedRail) {
+        return res.status(400).json({
+          error:
+            "Selected payment provider is not available. Choose another provider or use transfer/cash.",
+        });
+      }
+
       const existingCheckout = await pool.query(
         `
           SELECT id
@@ -2257,7 +2287,7 @@ function registerCommerceFeedRoutes({
       const paymentId = makeId();
       const reference = `SF-FEE-${String(invoice.id).slice(0, 8)}-${Date.now()}-${makeCode(4)}`;
 
-      const initialized = await paymentRail.initializeFeePayment({
+      const initialized = await selectedRail.initializeFeePayment({
         reference,
         amountKobo: Number(invoice.amount_kobo),
         email: req.user.email,
@@ -2265,6 +2295,8 @@ function registerCommerceFeedRoutes({
           invoiceId: invoice.id,
           paymentId,
           studentId: req.user.id,
+          studentName: req.user.name || req.user.email,
+          userMobile: req.user.phone || "",
         },
       });
 
@@ -2528,14 +2560,17 @@ function registerCommerceFeedRoutes({
           .status(409)
           .json({ error: "Payment reconciliation is not available for this record" });
       }
-      if (!onlineCheckoutReady) {
+      const reconcileRail =
+        availablePaymentRails[payment.payment_provider] ||
+        Object.values(availablePaymentRails)[0];
+      if (!reconcileRail) {
         return res.status(400).json({
           error:
             "Online checkout is not configured. Ask an admin to connect the payment provider.",
         });
       }
 
-      const verification = await paymentRail.verifyFeePayment({
+      const verification = await reconcileRail.verifyFeePayment({
         reference: payment.provider_reference,
       });
 
@@ -2608,19 +2643,32 @@ function registerCommerceFeedRoutes({
           .json({ error: "Online checkout provider is not configured" });
       }
 
-      const signature = normalizeText(req.headers["x-paystack-signature"] || "");
       const rawBody = Buffer.isBuffer(req.body)
         ? req.body.toString("utf8")
         : typeof req.body === "string"
         ? req.body
         : "";
 
-      if (!paymentRail.verifyWebhookSignature({ signature, rawBody })) {
-        return res.status(401).json({ error: "Invalid webhook signature" });
+      const paystackSignature = normalizeText(req.headers["x-paystack-signature"] || "");
+      const opaySignature = normalizeText(req.headers["signature"] || req.headers["x-opay-signature"] || "");
+
+      let matchedRail = null;
+      let event = null;
+
+      for (const rail of Object.values(availablePaymentRails)) {
+        if (paystackSignature && rail.verifyWebhookSignature({ signature: paystackSignature, rawBody })) {
+          matchedRail = rail;
+          event = rail.parseWebhookEvent(rawBody);
+          break;
+        }
+        if (opaySignature && rail.verifyWebhookSignature({ signature: opaySignature, rawBody })) {
+          matchedRail = rail;
+          event = rail.parseWebhookEvent(rawBody);
+          break;
+        }
       }
 
-      const event = paymentRail.parseWebhookEvent(rawBody);
-      if (!event || event.eventType !== "charge.success") {
+      if (!matchedRail || !event || event.eventType !== "charge.success") {
         return res.json({ ok: true, outcome: "ignored" });
       }
 

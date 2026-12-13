@@ -122,9 +122,100 @@ const ROLE_GUIDES = {
   },
 };
 
+function useScrollReveal(selector) {
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return undefined;
+    const elements = Array.from(document.querySelectorAll(selector));
+    if (!elements.length) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+    );
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [selector]);
+}
+
+function AnimatedHeroGraphic() {
+  return (
+    <div className="auth-landing-graphic" aria-hidden="true">
+      <svg viewBox="0 0 240 200" className="auth-landing-illustration">
+        <defs>
+          <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#4f8ef7" />
+            <stop offset="100%" stopColor="#7b5ea7" />
+          </linearGradient>
+          <linearGradient id="grad2" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#2dd4bf" />
+            <stop offset="100%" stopColor="#4f8ef7" />
+          </linearGradient>
+        </defs>
+        {/* Orbiting rings */}
+        <circle cx="120" cy="100" r="85" fill="none" stroke="url(#grad1)" strokeWidth="1.5" opacity="0.25" className="orbit orbit-1" />
+        <circle cx="120" cy="100" r="62" fill="none" stroke="url(#grad2)" strokeWidth="1.5" opacity="0.3" className="orbit orbit-2" />
+        <circle cx="120" cy="100" r="38" fill="none" stroke="url(#grad1)" strokeWidth="2" opacity="0.4" className="orbit orbit-3" />
+        {/* Center figure */}
+        <g className="student-figure">
+          <circle cx="120" cy="72" r="16" fill="#fff" opacity="0.95" />
+          <path d="M96 120 Q120 88 144 120 L144 160 L96 160 Z" fill="url(#grad1)" opacity="0.9" />
+          <rect x="108" y="104" width="24" height="30" rx="4" fill="#fff" opacity="0.9" />
+          <path d="M112 110 L128 110" stroke="#1a1f33" strokeWidth="2" strokeLinecap="round" />
+          <path d="M112 118 L124 118" stroke="#1a1f33" strokeWidth="2" strokeLinecap="round" />
+          <path d="M112 126 L126 126" stroke="#1a1f33" strokeWidth="2" strokeLinecap="round" />
+        </g>
+        {/* Floating nodes */}
+        <circle cx="52" cy="48" r="8" fill="url(#grad2)" className="float-node" />
+        <circle cx="190" cy="58" r="6" fill="url(#grad1)" className="float-node" />
+        <circle cx="205" cy="140" r="10" fill="url(#grad2)" className="float-node" />
+        <circle cx="45" cy="150" r="7" fill="url(#grad1)" className="float-node" />
+        {/* Connection lines */}
+        <path d="M60 54 L108 70" stroke="#4f8ef7" strokeWidth="1" opacity="0.35" className="connect-line" />
+        <path d="M184 64 L136 76" stroke="#4f8ef7" strokeWidth="1" opacity="0.35" className="connect-line" />
+        <path d="M198 138 L150 120" stroke="#2dd4bf" strokeWidth="1" opacity="0.35" className="connect-line" />
+        <path d="M52 146 L100 122" stroke="#2dd4bf" strokeWidth="1" opacity="0.35" className="connect-line" />
+      </svg>
+    </div>
+  );
+}
+
+function FloatingOrbs() {
+  return (
+    <div className="auth-landing-orbs" aria-hidden="true">
+      <div className="auth-landing-orb auth-landing-orb-1" />
+      <div className="auth-landing-orb auth-landing-orb-2" />
+      <div className="auth-landing-orb auth-landing-orb-3" />
+    </div>
+  );
+}
+
+function ParticleField() {
+  return (
+    <div className="auth-landing-particles" aria-hidden="true">
+      {Array.from({ length: 24 }).map((_, i) => (
+        <span key={i} className="auth-landing-particle" style={{ "--i": i }} />
+      ))}
+    </div>
+  );
+}
+
+function ScrollReveal({ children, className = "" }) {
+  return <div className={`reveal ${className}`.trim()}>{children}</div>;
+}
+
 function LandingPanel({ onSignIn, onGetStarted }) {
+  useScrollReveal(".reveal");
+
   return (
     <section className="auth-landing" aria-label="StudyFlow product overview">
+      <FloatingOrbs />
+      <ParticleField />
       <nav className="auth-landing-nav">
         <div className="auth-landing-logo">StudyFlow</div>
         <div className="auth-landing-nav-actions">
@@ -139,89 +230,100 @@ function LandingPanel({ onSignIn, onGetStarted }) {
 
       <div className="auth-landing-body">
         <div className="auth-landing-hero">
-          <span className="auth-landing-eyebrow">Education operations platform</span>
-          <h1>
-            One place where Nigerian schools, teachers, students, and parents stay in sync.
-          </h1>
-          <p>
-            StudyFlow replaces scattered notebooks, WhatsApp threads, and paper fee receipts with
-            one role-aware workspace: assignments, payments, parent visibility, and government
-            oversight connected end-to-end.
-          </p>
-          <div className="auth-landing-hero-actions">
-            <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
-              Get started — it&apos;s free
-            </button>
-            <button type="button" className="auth-landing-secondary" onClick={onSignIn}>
-              I already have an account
-            </button>
-          </div>
-        </div>
-
-        <div className="auth-landing-problem">
-          <h2>Why schools need this</h2>
-          <div className="auth-landing-problem-grid">
-            <div>
-              <strong>Assignments disappear</strong>
-              <span>Students miss deadlines because tasks live in notebooks, chats, and memory.</span>
-            </div>
-            <div>
-              <strong>Fees are hard to track</strong>
-              <span>Schools chase payments manually and parents rarely see what they owe.</span>
-            </div>
-            <div>
-              <strong>Parents are last to know</strong>
-              <span>By the time a parent hears about a problem, it is already reflected on a report card.</span>
-            </div>
-            <div>
-              <strong>Intervention is too late</strong>
-              <span>States and ministries only see risk after schools have already failed.</span>
+          <div className="auth-landing-hero-copy">
+            <span className="auth-landing-eyebrow">Education operations platform</span>
+            <h1>
+              One place where Nigerian schools, teachers, students, and parents stay in sync.
+            </h1>
+            <p>
+              StudyFlow replaces scattered notebooks, WhatsApp threads, and paper fee receipts with
+              one role-aware workspace: assignments, payments, parent visibility, and government
+              oversight connected end-to-end.
+            </p>
+            <div className="auth-landing-hero-actions">
+              <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
+                Get started — it&apos;s free
+              </button>
+              <button type="button" className="auth-landing-secondary" onClick={onSignIn}>
+                I already have an account
+              </button>
             </div>
           </div>
+          <AnimatedHeroGraphic />
         </div>
 
-        <div className="auth-landing-solution">
-          <h2>What StudyFlow does differently</h2>
-          <div className="auth-landing-features">
-            {LANDING_FEATURES.map((feature) => (
-              <article key={feature.title} className="auth-landing-feature">
-                <span className="auth-landing-feature-icon" aria-hidden="true">
-                  {feature.icon}
-                </span>
-                <h3>{feature.title}</h3>
-                <p>{feature.description}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-
-        <div className="auth-landing-roles">
-          <h2>Built for every role in the system</h2>
-          <div className="auth-landing-role-grid">
-            {ROLE_TEASERS.map((entry) => (
-              <div key={entry.role} className="auth-landing-role-card">
-                <strong>{entry.label}</strong>
-                <span>{entry.line}</span>
+        <ScrollReveal>
+          <div className="auth-landing-problem">
+            <h2>Why schools need this</h2>
+            <div className="auth-landing-problem-grid">
+              <div>
+                <strong>Assignments disappear</strong>
+                <span>Students miss deadlines because tasks live in notebooks, chats, and memory.</span>
               </div>
-            ))}
+              <div>
+                <strong>Fees are hard to track</strong>
+                <span>Schools chase payments manually and parents rarely see what they owe.</span>
+              </div>
+              <div>
+                <strong>Parents are last to know</strong>
+                <span>By the time a parent hears about a problem, it is already reflected on a report card.</span>
+              </div>
+              <div>
+                <strong>Intervention is too late</strong>
+                <span>States and ministries only see risk after schools have already failed.</span>
+              </div>
+            </div>
           </div>
-        </div>
+        </ScrollReveal>
 
-        <div className="auth-landing-final">
-          <h2>Start with the role that matches your job.</h2>
-          <p>
-            Students, parents, schools, state ministries, and federal coordinators each get a
-            workspace tuned to the outcomes they are responsible for.
-          </p>
-          <div className="auth-landing-final-actions">
-            <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
-              Create your free account
-            </button>
-            <button type="button" className="auth-landing-secondary" onClick={onSignIn}>
-              Sign in to an existing account
-            </button>
+        <ScrollReveal>
+          <div className="auth-landing-solution">
+            <h2>What StudyFlow does differently</h2>
+            <div className="auth-landing-features">
+              {LANDING_FEATURES.map((feature) => (
+                <article key={feature.title} className="auth-landing-feature">
+                  <span className="auth-landing-feature-icon" aria-hidden="true">
+                    {feature.icon}
+                  </span>
+                  <h3>{feature.title}</h3>
+                  <p>{feature.description}</p>
+                </article>
+              ))}
+            </div>
           </div>
-        </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="auth-landing-roles">
+            <h2>Built for every role in the system</h2>
+            <div className="auth-landing-role-grid">
+              {ROLE_TEASERS.map((entry) => (
+                <div key={entry.role} className="auth-landing-role-card">
+                  <strong>{entry.label}</strong>
+                  <span>{entry.line}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="auth-landing-final">
+            <h2>Start with the role that matches your job.</h2>
+            <p>
+              Students, parents, schools, state ministries, and federal coordinators each get a
+              workspace tuned to the outcomes they are responsible for.
+            </p>
+            <div className="auth-landing-final-actions">
+              <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
+                Create your free account
+              </button>
+              <button type="button" className="auth-landing-secondary" onClick={onSignIn}>
+                Sign in to an existing account
+              </button>
+            </div>
+          </div>
+        </ScrollReveal>
 
         <footer className="auth-landing-footer">
           © {new Date().getFullYear()} StudyFlow. Built for Nigerian education.

@@ -63,11 +63,32 @@ function makeLinkCode() {
   return code;
 }
 
+function getDeployedCommit() {
+  return (
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.RENDER_GIT_COMMIT ||
+    "unknown"
+  );
+}
+
 function registerSystemRoutes(deps) {
   const { app, asyncRoute, pool } = deps;
 
   app.get("/", (req, res) => {
-    res.json({ ok: true, message: "StudyFlow backend is running" });
+    res.json({
+      ok: true,
+      message: "StudyFlow backend is running",
+      commit: getDeployedCommit(),
+    });
+  });
+
+  app.get("/version", (req, res) => {
+    res.json({
+      ok: true,
+      commit: getDeployedCommit(),
+      nodeEnv: process.env.NODE_ENV || "development",
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.get(

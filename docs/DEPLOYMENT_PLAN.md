@@ -6,6 +6,54 @@
 
 ---
 
+## 0. DEPLOYED STATE (what is live now)
+
+The app is **live** on Vercel, with the backend also on Vercel and the database
+on Neon Postgres. Nothing else needs to be created.
+
+| Piece | Where | URL / ID |
+|---|---|---|
+| Frontend (SPA) | Vercel project `student-todo-management-app` | https://student-todo-management-app.vercel.app |
+| Backend (Express) | Vercel project `studyflow-api` | https://studyflow-api-sigma.vercel.app |
+| Database | Neon Postgres via Vercel Marketplace (resource `studyflow-db`) | `ep-wandering-forest-bjdb9ueo-pooler.c-3.eu-west-2.aws.neon.tech` |
+| Production branch | `v3` (both projects) | — |
+| Health check | `GET https://studyflow-api-sigma.vercel.app/health` | `{"ok":true}` |
+
+**Key wiring:**
+- Frontend env `VITE_API_URL = https://studyflow-api-sigma.vercel.app` (build-time).
+- Backend env `DATABASE_URL` is injected by the Neon Marketplace connection.
+- Backend `NODE_ENV=production`, `CORS_ORIGINS` and `APP_BASE_URL` set to the
+  frontend URL.
+
+**Access the live database from this machine:**
+```powershell
+.\scripts\db-cloud.ps1                      # interactive psql on the live DB
+.\scripts\db-cloud.ps1 -c "SELECT ...;"     # one query
+.\scripts\db-cloud.ps1 -Dump                # dump to studyflow-cloud-dump.sql
+```
+It reads `server\.env.production.local`, created by
+`vercel env pull .env.production.local --environment production`.
+
+**Redeploy after changes:**
+```powershell
+# frontend
+vercel link --yes --project student-todo-management-app; vercel --prod --yes --archive=tgz
+# backend
+cd server; vercel --prod --yes --archive=tgz
+```
+
+**Notes / caveats of the Vercel-hosted backend:**
+- `server/index.js` now exports the app and runs schema bootstrap **once per
+  instance, serialized by a Postgres advisory lock** to avoid cold-start races.
+- Fluid compute is used; expect occasional cold starts.
+- The 12 MB JSON body limit is fine for current features (media are URLs).
+
+The sections below are the original plan (Render-based Option A) kept for
+reference. The deployed reality is the Vercel+Neon variant described here and in
+`docs/RENDER_DEPLOY.md` is superseded.
+
+---
+
 ## 1. What we are deploying
 
 | Piece | What it is | Deploy profile |

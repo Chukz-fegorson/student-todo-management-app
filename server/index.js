@@ -2193,6 +2193,21 @@ async function buildStudentCgpaSummary(studentUserId, options = {}) {
 }
 
 async function bootstrapSchema() {
+  // Guard against concurrent schema bootstraps. On serverless (Vercel) many
+  // instances can cold-start at once; CREATE TABLE IF NOT EXISTS and
+  // DROP/ADD CONSTRAINT still race at the catalog level. A Postgres advisory
+  // lock serializes them so only one runs the DDL at a time.
+  const client = await pool.connect();
+  try {
+    await client.query("SELECT pg_advisory_lock($1)", [727077]);
+    await bootstrapSchemaLocked();
+  } finally {
+    await client.query("SELECT pg_advisory_unlock($1)", [727077]).catch(() => {});
+    client.release();
+  }
+}
+
+async function bootstrapSchemaLocked() {
   const schemaSql = `
     CREATE TABLE IF NOT EXISTS sf_schools (
       id UUID PRIMARY KEY,
@@ -3265,17 +3280,49 @@ async function bootstrapFirstAdmin() {
   console.log(`[admin] Created first admin account: ${adminEmail}`);
 }
 
+// Run schema/bootstrap steps at most once per process. On serverless this
+// prevents every request/cold start from re-running DDL.
+let bootstrapPromise = null;
+function ensureBootstrapped() {
+  if (!bootstrapPromise) {
+    bootstrapPromise = (async () => {
+      await bootstrapSchema();
+      await bootstrapCommerceFeedSchema(pool);
+      await bootstrapFirstAdmin();
+    })().catch((error) => {
+      // Allow a later request to retry after a transient failure.
+      bootstrapPromise = null;
+      throw error;
+    });
+  }
+  return bootstrapPromise;
+}
+
 async function start() {
-  await bootstrapSchema();
-  await bootstrapCommerceFeedSchema(pool);
-  await bootstrapFirstAdmin();
+  await ensureBootstrapped();
   const port = Number(process.env.PORT) || 4000;
   app.listen(port, () => {
     console.log(`StudyFlow backend running on http://localhost:${port}`);
   });
 }
 
-start().catch((error) => {
-  console.error("Failed to start backend:", error);
-  process.exit(1);
-});
+// On serverless (Vercel) the platform imports this module and calls the
+// exported handler; schema bootstrap must finish before the first request.
+// Locally (`node index.js`) we start a normal listener.
+const isServerless = Boolean(
+  process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME
+);
+
+if (isServerless) {
+  module.exports = async (req, res) => {
+    await ensureBootstrapped();
+    return app(req, res);
+  };
+  module.exports.app = app;
+} else {
+  module.exports = app;
+  start().catch((error) => {
+    console.error("Failed to start backend:", error);
+    process.exit(1);
+  });
+}

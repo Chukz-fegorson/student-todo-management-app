@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, apiPost, setToken } from "../lib/api";
 import { PARENT_RELATIONSHIP_OPTIONS, ROLE_LABELS } from "../lib/constants";
 import {
@@ -49,6 +49,41 @@ const AUTH_MODE_META = {
   },
 };
 
+const LANDING_FEATURES = [
+  {
+    icon: "📝",
+    title: "Assignments that don’t get lost",
+    description:
+      "Teachers assign, students submit, and grades flow back into one continuous workflow with deadline warnings before things slip.",
+  },
+  {
+    icon: "💳",
+    title: "School fees with online checkout",
+    description:
+      "Issue fee plans and invoices, collect payments via Paystack or manual confirmation, and give parents instant receipt visibility.",
+  },
+  {
+    icon: "👨‍👩‍👧",
+    title: "Parents see warning signs early",
+    description:
+      "Link a parent to a child and they get progress, task status, and fee items in one place — no more WhatsApp screenshots.",
+  },
+  {
+    icon: "📊",
+    title: "State and federal oversight",
+    description:
+      "Spot weak schools, LGA pressure points, and intervention priorities across a state or the whole country without losing local detail.",
+  },
+];
+
+const ROLE_TEASERS = [
+  { role: "student", label: "Students", line: "Know the next task and deadline before it becomes a problem." },
+  { role: "parent", label: "Parents", line: "Catch slippage early and support without guessing." },
+  { role: "school", label: "Schools", line: "Run academics and revenue from one cleaner surface." },
+  { role: "state", label: "State Ministries", line: "Find intervention needs before weak schools spread failure." },
+  { role: "federal", label: "Federal", line: "Compare state signals and coordinate national action." },
+];
+
 const ROLE_GUIDES = {
   student: {
     title: "Student command center",
@@ -87,6 +122,115 @@ const ROLE_GUIDES = {
   },
 };
 
+function LandingPanel({ onSignIn, onGetStarted }) {
+  return (
+    <section className="auth-landing" aria-label="StudyFlow product overview">
+      <nav className="auth-landing-nav">
+        <div className="auth-landing-logo">StudyFlow</div>
+        <div className="auth-landing-nav-actions">
+          <button type="button" className="auth-landing-link" onClick={onSignIn}>
+            Sign In
+          </button>
+          <button type="button" className="auth-landing-cta" onClick={onGetStarted}>
+            Get Started
+          </button>
+        </div>
+      </nav>
+
+      <div className="auth-landing-body">
+        <div className="auth-landing-hero">
+          <span className="auth-landing-eyebrow">Education operations platform</span>
+          <h1>
+            One place where Nigerian schools, teachers, students, and parents stay in sync.
+          </h1>
+          <p>
+            StudyFlow replaces scattered notebooks, WhatsApp threads, and paper fee receipts with
+            one role-aware workspace: assignments, payments, parent visibility, and government
+            oversight connected end-to-end.
+          </p>
+          <div className="auth-landing-hero-actions">
+            <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
+              Get started — it&apos;s free
+            </button>
+            <button type="button" className="auth-landing-secondary" onClick={onSignIn}>
+              I already have an account
+            </button>
+          </div>
+        </div>
+
+        <div className="auth-landing-problem">
+          <h2>Why schools need this</h2>
+          <div className="auth-landing-problem-grid">
+            <div>
+              <strong>Assignments disappear</strong>
+              <span>Students miss deadlines because tasks live in notebooks, chats, and memory.</span>
+            </div>
+            <div>
+              <strong>Fees are hard to track</strong>
+              <span>Schools chase payments manually and parents rarely see what they owe.</span>
+            </div>
+            <div>
+              <strong>Parents are last to know</strong>
+              <span>By the time a parent hears about a problem, it is already reflected on a report card.</span>
+            </div>
+            <div>
+              <strong>Intervention is too late</strong>
+              <span>States and ministries only see risk after schools have already failed.</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="auth-landing-solution">
+          <h2>What StudyFlow does differently</h2>
+          <div className="auth-landing-features">
+            {LANDING_FEATURES.map((feature) => (
+              <article key={feature.title} className="auth-landing-feature">
+                <span className="auth-landing-feature-icon" aria-hidden="true">
+                  {feature.icon}
+                </span>
+                <h3>{feature.title}</h3>
+                <p>{feature.description}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+
+        <div className="auth-landing-roles">
+          <h2>Built for every role in the system</h2>
+          <div className="auth-landing-role-grid">
+            {ROLE_TEASERS.map((entry) => (
+              <div key={entry.role} className="auth-landing-role-card">
+                <strong>{entry.label}</strong>
+                <span>{entry.line}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="auth-landing-final">
+          <h2>Start with the role that matches your job.</h2>
+          <p>
+            Students, parents, schools, state ministries, and federal coordinators each get a
+            workspace tuned to the outcomes they are responsible for.
+          </p>
+          <div className="auth-landing-final-actions">
+            <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
+              Create your free account
+            </button>
+            <button type="button" className="auth-landing-secondary" onClick={onSignIn}>
+              Sign in to an existing account
+            </button>
+          </div>
+        </div>
+
+        <footer className="auth-landing-footer">
+          © {new Date().getFullYear()} StudyFlow. Built for Nigerian education.
+        </footer>
+      </div>
+    </section>
+  );
+}
+
 // AuthPage is the front door:
 // sign in, register, and password reset live in one place.
 export default function AuthPage({ onLogin }) {
@@ -98,6 +242,7 @@ export default function AuthPage({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [schools, setSchools] = useState([]);
   const [loadingSchools, setLoadingSchools] = useState(false);
+  const authCardRef = useRef(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -361,9 +506,28 @@ export default function AuthPage({ onLogin }) {
     }
   }
 
+  function scrollToCard() {
+    authCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function handleSignIn() {
+    setTab("login");
+    setError("");
+    setInfo("");
+    scrollToCard();
+  }
+
+  function handleGetStarted() {
+    setTab("register");
+    setError("");
+    setInfo("");
+    scrollToCard();
+  }
+
   return (
     <div className="auth-page">
-      <div className="auth-card">
+      <LandingPanel onSignIn={handleSignIn} onGetStarted={handleGetStarted} />
+      <div ref={authCardRef} className="auth-card">
         <div className="auth-logo">StudyFlow</div>
         <div className="auth-kicker">{activeMode.eyebrow}</div>
         <div className="auth-tagline">{activeMode.description}</div>

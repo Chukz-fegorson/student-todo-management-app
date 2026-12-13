@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { apiPut } from "../lib/api";
 import { formatDateTime } from "../lib/helpers";
 import { getToken } from "../lib/storage";
 import {
@@ -429,6 +431,7 @@ export default function FeesWorkspace({ user, navRoute }) {
     defaulterSummary,
     defaultPaymentProvider,
     error,
+    setError,
     getPaymentDraft,
     invoices,
     invoiceForm,
@@ -467,6 +470,9 @@ export default function FeesWorkspace({ user, navRoute }) {
     updatePaymentDraft,
     updateSchoolReceiptNote,
   } = useFeesWorkspace({ user, navRoute });
+
+  const [blockResultsOnDefault, setBlockResultsOnDefault] = useState(false);
+  const [savingBlockSetting, setSavingBlockSetting] = useState(false);
 
   if (loading) {
     return (
@@ -512,6 +518,38 @@ export default function FeesWorkspace({ user, navRoute }) {
           </div>
         </div>
       </section>
+
+      {canManageFees && user?.school_id && (
+        <div className="panel panel-elevated" style={{ marginTop: "1rem" }}>
+          <div className="panel-kicker">Fee Settings</div>
+          <div className="panel-title">Result Access Control</div>
+          <div className="panel-copy">
+            When enabled, students with unpaid or overdue invoices cannot view report cards or exam results until they clear their fees.
+          </div>
+          <label className="toggle-row" style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginTop: "0.75rem" }}>
+            <input
+              type="checkbox"
+              checked={blockResultsOnDefault}
+              onChange={async (e) => {
+                const next = e.target.checked;
+                setBlockResultsOnDefault(next);
+                setSavingBlockSetting(true);
+                try {
+                  await apiPut(`/schools/${user.school_id}/settings`, { blockResultsOnDefault: next });
+                  setNotice("Fee blocking setting updated.");
+                } catch (err) {
+                  setError(err.message || "Failed to update setting.");
+                  setBlockResultsOnDefault(!next);
+                } finally {
+                  setSavingBlockSetting(false);
+                }
+              }}
+              disabled={savingBlockSetting}
+            />
+            <span>Block report cards and exam results for fee defaulters</span>
+          </label>
+        </div>
+      )}
 
       {canManageFees && (
         <RevenueDashboard

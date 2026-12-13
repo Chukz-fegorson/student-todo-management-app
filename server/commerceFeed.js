@@ -3271,6 +3271,80 @@ function registerCommerceFeedRoutes({
   );
 
   app.get(
+    "/fees/clearance-status",
+    auth,
+    requireRole([ROLE.STUDENT]),
+    asyncRoute(async (req, res) => {
+      const studentId = req.user.id;
+      const schoolId = req.user.school_id;
+
+      const schoolResult = await pool.query(
+        "SELECT block_results_on_default FROM sf_schools WHERE id = $1 LIMIT 1",
+        [schoolId]
+      );
+      const blockingEnabled = schoolResult.rows[0]?.block_results_on_default === true;
+
+      const invoiceResult = await pool.query(
+        `
+          SELECT
+            id,
+            title,
+            amount_kobo,
+            due_at,
+            status
+          FROM sf_fee_invoices
+          WHERE student_id = $1
+            AND status IN ('Unpaid', 'PendingConfirmation')
+            AND (NOT $2 OR due_at < NOW())
+          ORDER BY due_at ASC NULLS LAST
+        `,
+        [studentId, !blockingEnabled]
+      );
+
+      const blockingInvoices = invoiceResult.rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        amountNaira: Number(row.amount_kobo || 0) / 100,
+        dueAt: row.due_at,
+        status: row.status,
+      }));
+
+      const cleared = blockingInvoices.length === 0;
+
+      return res.json({
+        cleared,
+        blockingEnabled,
+        blockingInvoices,
+        message: cleared
+          ? "Your fee clearance is up to date."
+          : "Fee clearance is required to view report cards and exam results.",
+      });
+    })
+  );
+
+  app.patch(
+    "/schools/:id/settings",
+    auth,
+    requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const schoolId = normalizeText(req.params.id);
+      const school = await pool.query("SELECT id, state_name FROM sf_schools WHERE id = $1 LIMIT 1", [schoolId]);
+      if (!school.rows.length) return res.status(404).json({ error: "School not found" });
+      if (!actorCanAccessSchool(req.user, school.rows[0])) {
+        return res.status(403).json({ error: "School is outside your scope" });
+      }
+
+      const blockResultsOnDefault = req.body.blockResultsOnDefault === true;
+      await pool.query(
+        "UPDATE sf_schools SET block_results_on_default = $1, updated_at = $2 WHERE id = $3",
+        [blockResultsOnDefault, nowIso(), schoolId]
+      );
+
+      return res.json({ ok: true, schoolId, blockResultsOnDefault });
+    })
+  );
+
+  app.get(
     "/fees/payments",
     auth,
     requireRole([ROLE.STUDENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),

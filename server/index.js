@@ -2708,6 +2708,7 @@ async function bootstrapSchemaLocked() {
       ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'suspended')),
       ADD COLUMN IF NOT EXISTS suspended_reason TEXT,
+      ADD COLUMN IF NOT EXISTS block_results_on_default BOOLEAN NOT NULL DEFAULT FALSE,
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
     DROP INDEX IF EXISTS idx_sf_schools_status;

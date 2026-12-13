@@ -16,6 +16,7 @@ const FeesWorkspace = lazy(() => import("../components/FeesWorkspace"));
 const MarketplaceWorkspace = lazy(
   () => import("../components/MarketplaceWorkspace")
 );
+const ReportCard = lazy(() => import("../components/ReportCard"));
 
 function ModuleFallback({ title }) {
   return (
@@ -125,6 +126,8 @@ export default function StudentApp({
           >
             {view === "courses" ? (
               <CoursesWorkspace user={user} navRoute={navRoute} />
+            ) : view === "reportcard" ? (
+              <ReportCard user={user} />
             ) : view === "fees" ? (
               <FeesWorkspace user={user} navRoute={navRoute} />
             ) : view === "market" ? (

@@ -804,6 +804,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     defaultPaymentProvider,
     revenueSummary,
     error,
+    setError,
     getPaymentDraft,
     invoices,
     invoiceForm,

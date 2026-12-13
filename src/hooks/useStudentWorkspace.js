@@ -37,11 +37,18 @@ export const STUDENT_MODULE_META = {
     description:
       "Buy, sell, and complete trusted transactions with listings, receipts, reviews, and delivery confirmation in one flow.",
   },
+  reportcard: {
+    kicker: "Report Card",
+    title: "Results & Academic Standing",
+    description:
+      "View your academic results, term summary, and CGPA. Access may be restricted until outstanding fees are cleared.",
+  },
 };
 
 export const STUDENT_MODULE_TABS = [
   { id: "tasks", label: "My Tasks" },
   { id: "courses", label: "Courses" },
+  { id: "reportcard", label: "Report Card" },
   { id: "fees", label: "My Fees" },
   { id: "collab", label: "Collab Hub" },
   { id: "market", label: "Marketplace" },
@@ -401,7 +408,7 @@ export function useStudentWorkspace({
     if (!navRoute?.ts) return;
 
     const nextModule = navRoute.module;
-    if (["tasks", "courses", "collab", "fees", "market"].includes(nextModule)) {
+    if (["tasks", "courses", "reportcard", "collab", "fees", "market"].includes(nextModule)) {
       setView(nextModule);
     }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "studyflow-v1";
+const CACHE_NAME = "studyflow-v2";
 const STATIC_ASSETS = ["/", "/index.html", "/manifest.json", "/vite.svg"];
 
 self.addEventListener("install", (event) => {
@@ -21,21 +21,55 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+function isAssetRequest(url) {
+  return /\.(js|css|svg|png|jpg|jpeg|gif|webp|woff|woff2|ttf|otf|ico)$/i.test(url.pathname);
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   if (event.request.url.startsWith("http://localhost:4000")) return;
 
+  const url = new URL(event.request.url);
+
+  // Navigation requests: serve cached shell, fall back to network, then offline fallback.
+  if (event.request.mode === "navigate" || url.pathname === "/") {
+    event.respondWith(
+      caches.match("/index.html").then((cached) => {
+        const networkFetch = fetch("/index.html")
+          .then((response) => {
+            if (response.ok) {
+              const clone = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", clone));
+            }
+            return response;
+          })
+          .catch(() => cached);
+        return cached || networkFetch;
+      })
+    );
+    return;
+  }
+
+  // Asset requests: network first, then cache. Never fall back to HTML.
+  if (isAssetRequest(url)) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Everything else (manifest, data, etc.): cache first, network fallback.
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      return (
-        cached ||
-        fetch(event.request).catch(() => {
-          if (event.request.mode === "navigate") {
-            return caches.match("/index.html");
-          }
-          return undefined;
-        })
-      );
+      return cached || fetch(event.request);
     })
   );
 });

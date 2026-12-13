@@ -49,6 +49,7 @@ export function useFeesWorkspace({ user, navRoute }) {
   const [schoolReceiptNotes, setSchoolReceiptNotes] = useState({});
   const [defaulters, setDefaulters] = useState([]);
   const [defaulterSummary, setDefaulterSummary] = useState({});
+  const [revenueSummary, setRevenueSummary] = useState(null);
 
   const isStudent = user.role === "student";
   const canManageFees =
@@ -113,6 +114,25 @@ export function useFeesWorkspace({ user, navRoute }) {
   useEffect(() => {
     loadDefaulters();
   }, [loadDefaulters]);
+
+  const loadRevenueSummary = useCallback(async (period = {}) => {
+    if (!canManageFees) return;
+    try {
+      setError("");
+      const query = new URLSearchParams();
+      if (period.startDate) query.set("startDate", period.startDate);
+      if (period.endDate) query.set("endDate", period.endDate);
+      const qs = query.toString();
+      const data = await apiGet(`/fees/revenue-summary${qs ? `?${qs}` : ""}`);
+      setRevenueSummary(data || null);
+    } catch (err) {
+      setError(err.message || "Failed to load revenue summary");
+    }
+  }, [canManageFees]);
+
+  useEffect(() => {
+    loadRevenueSummary();
+  }, [loadRevenueSummary]);
 
   const getPaymentDraft = useCallback(
     (invoice) => {
@@ -751,6 +771,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     defaulters,
     defaulterSummary,
     defaultPaymentProvider,
+    revenueSummary,
     error,
     getPaymentDraft,
     invoices,
@@ -758,6 +779,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     isStudent,
     jumpToInvoice,
     loadDefaulters,
+    loadRevenueSummary,
     loading,
     markInvoicePaid,
     notice,

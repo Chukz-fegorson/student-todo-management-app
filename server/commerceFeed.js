@@ -2779,6 +2779,171 @@ function registerCommerceFeedRoutes({
   );
 
   app.get(
+    "/fees/revenue-summary",
+    auth,
+    requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const actor = req.user;
+      const params = [];
+      const clauses = ["1=1"];
+
+      if (actor.role === ROLE.SCHOOL) {
+        if (!actor.school_id) return res.json(buildEmptyRevenueSummary());
+        params.push(actor.school_id);
+        clauses.push(`i.school_id = $${params.length}`);
+      } else if (actor.role === ROLE.STATE) {
+        if (!actor.state_name) return res.json(buildEmptyRevenueSummary());
+        params.push(actor.state_name.toLowerCase());
+        clauses.push(`LOWER(s.state_name) = $${params.length}`);
+      }
+
+      const startDate = normalizeOptionalText(req.query.startDate);
+      const endDate = normalizeOptionalText(req.query.endDate);
+      if (startDate) {
+        params.push(startDate);
+        clauses.push(`DATE(i.created_at) >= $${params.length}`);
+      }
+      if (endDate) {
+        params.push(endDate);
+        clauses.push(`DATE(i.created_at) <= $${params.length}`);
+      }
+
+      const baseWhere = clauses.join(" AND ");
+
+      // Invoice totals
+      const invoiceResult = await pool.query(
+        `
+          SELECT
+            COUNT(*) FILTER (WHERE 1=1) AS total_invoices,
+            COALESCE(SUM(i.amount_kobo), 0) AS total_invoiced_kobo,
+            COALESCE(SUM(i.amount_kobo) FILTER (WHERE i.status IN ('Unpaid', 'PendingConfirmation')), 0) AS outstanding_kobo,
+            COALESCE(SUM(i.amount_kobo) FILTER (WHERE i.status = 'Paid'), 0) AS paid_kobo,
+            COALESCE(SUM(i.amount_kobo) FILTER (WHERE i.status IN ('Unpaid', 'PendingConfirmation') AND i.due_at < NOW()), 0) AS overdue_kobo,
+            COUNT(*) FILTER (WHERE i.status IN ('Unpaid', 'PendingConfirmation') AND i.due_at < NOW()) AS overdue_invoices
+          FROM sf_fee_invoices i
+          JOIN sf_schools s ON s.id = i.school_id
+          WHERE ${baseWhere}
+        `,
+        params
+      );
+
+      // Payment method breakdown for confirmed payments
+      const methodResult = await pool.query(
+        `
+          SELECT
+            COALESCE(NULLIF(p.payment_method, ''), 'unknown') AS method,
+            COALESCE(SUM(p.amount_kobo), 0) AS amount_kobo,
+            COUNT(*) AS payment_count
+          FROM sf_fee_payments p
+          JOIN sf_fee_invoices i ON i.id = p.invoice_id
+          JOIN sf_schools s ON s.id = i.school_id
+          WHERE ${baseWhere}
+            AND p.status IN ('Confirmed', 'Paid')
+          GROUP BY COALESCE(NULLIF(p.payment_method, ''), 'unknown')
+          ORDER BY amount_kobo DESC
+        `,
+        params
+      );
+
+      // Monthly trend (invoices issued vs collected)
+      const trendResult = await pool.query(
+        `
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', i.created_at), 'YYYY-MM') AS month,
+            COALESCE(SUM(i.amount_kobo), 0) AS invoiced_kobo,
+            COALESCE(SUM(p.amount_kobo) FILTER (WHERE p.status IN ('Confirmed', 'Paid')), 0) AS collected_kobo
+          FROM sf_fee_invoices i
+          LEFT JOIN sf_fee_payments p ON p.invoice_id = i.id AND p.status IN ('Confirmed', 'Paid')
+          JOIN sf_schools s ON s.id = i.school_id
+          WHERE ${baseWhere}
+          GROUP BY DATE_TRUNC('month', i.created_at)
+          ORDER BY DATE_TRUNC('month', i.created_at) DESC
+          LIMIT 12
+        `,
+        params
+      );
+
+      // Recent confirmed payments
+      const recentResult = await pool.query(
+        `
+          SELECT
+            p.id,
+            p.amount_kobo,
+            p.payment_method,
+            p.payment_provider,
+            p.status,
+            p.created_at,
+            i.title AS invoice_title,
+            student.name AS student_name
+          FROM sf_fee_payments p
+          JOIN sf_fee_invoices i ON i.id = p.invoice_id
+          JOIN sf_users student ON student.id = i.student_id
+          JOIN sf_schools s ON s.id = i.school_id
+          WHERE ${baseWhere}
+            AND p.status IN ('Confirmed', 'Paid')
+          ORDER BY p.created_at DESC
+          LIMIT 10
+        `,
+        params
+      );
+
+      const inv = invoiceResult.rows[0] || {};
+      return res.json({
+        period: { startDate: startDate || null, endDate: endDate || null },
+        totals: {
+          totalInvoicedNaira: Number(inv.total_invoiced_kobo || 0) / 100,
+          totalPaidNaira: Number(inv.paid_kobo || 0) / 100,
+          totalOutstandingNaira: Number(inv.outstanding_kobo || 0) / 100,
+          totalOverdueNaira: Number(inv.overdue_kobo || 0) / 100,
+          totalInvoices: Number(inv.total_invoices || 0),
+          overdueInvoices: Number(inv.overdue_invoices || 0),
+          collectionRate: Number(inv.total_invoiced_kobo || 0) > 0
+            ? Math.round((Number(inv.paid_kobo || 0) / Number(inv.total_invoiced_kobo || 0)) * 100)
+            : 0,
+        },
+        byMethod: methodResult.rows.map((row) => ({
+          method: row.method,
+          amountNaira: Number(row.amount_kobo || 0) / 100,
+          paymentCount: Number(row.payment_count || 0),
+        })),
+        monthlyTrend: trendResult.rows.map((row) => ({
+          month: row.month,
+          invoicedNaira: Number(row.invoiced_kobo || 0) / 100,
+          collectedNaira: Number(row.collected_kobo || 0) / 100,
+        })),
+        recentPayments: recentResult.rows.map((row) => ({
+          id: row.id,
+          amountNaira: Number(row.amount_kobo || 0) / 100,
+          method: row.payment_method,
+          provider: row.payment_provider,
+          status: row.status,
+          createdAt: row.created_at,
+          invoiceTitle: row.invoice_title,
+          studentName: row.student_name,
+        })),
+      });
+    })
+  );
+
+  function buildEmptyRevenueSummary() {
+    return {
+      period: { startDate: null, endDate: null },
+      totals: {
+        totalInvoicedNaira: 0,
+        totalPaidNaira: 0,
+        totalOutstandingNaira: 0,
+        totalOverdueNaira: 0,
+        totalInvoices: 0,
+        overdueInvoices: 0,
+        collectionRate: 0,
+      },
+      byMethod: [],
+      monthlyTrend: [],
+      recentPayments: [],
+    };
+  }
+
+  app.get(
     "/fees/payments",
     auth,
     requireRole([ROLE.STUDENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),

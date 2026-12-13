@@ -7,6 +7,7 @@ import {
   getInvoiceItems,
 } from "../lib/fees";
 import { useFeesWorkspace } from "../hooks/useFeesWorkspace";
+import RevenueDashboard from "./RevenueDashboard";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -432,6 +433,7 @@ export default function FeesWorkspace({ user, navRoute }) {
     isStudent,
     jumpToInvoice,
     loadDefaulters,
+    loadRevenueSummary,
     loading,
     markInvoicePaid,
     notice,
@@ -443,6 +445,7 @@ export default function FeesWorkspace({ user, navRoute }) {
     planForm,
     plans,
     reconcilePayment,
+    revenueSummary,
     recentPayments,
     removeReceiptMedia,
     schoolReceiptNotes,
@@ -504,6 +507,15 @@ export default function FeesWorkspace({ user, navRoute }) {
           </div>
         </div>
       </section>
+
+      {canManageFees && (
+        <RevenueDashboard
+          summary={revenueSummary}
+          loading={loading && !revenueSummary}
+          onRefresh={loadRevenueSummary}
+          onPeriodChange={loadRevenueSummary}
+        />
+      )}
 
       {notice && (
         <div className="notif notif-graded" style={{ marginBottom: "0.8rem" }} onClick={() => setNotice("")}>

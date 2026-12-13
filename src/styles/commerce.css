@@ -46,6 +46,155 @@
   flex-wrap: wrap;
 }
 
+/* Revenue dashboard */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.stat-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.stat-card-success {
+  border-color: #059669;
+  background: rgba(5, 150, 105, 0.08);
+}
+
+.stat-card-danger {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.stat-card-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.stat-card-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.stat-card-subtext {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.revenue-period-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.revenue-period-row .input {
+  min-width: 140px;
+}
+
+.revenue-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.revenue-split-section {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+.revenue-split-section h4 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.revenue-bar-list,
+.revenue-trend-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.revenue-bar-row {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.revenue-bar-label {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.revenue-bar-track {
+  height: 8px;
+  background: var(--surface);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.revenue-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+.revenue-bar-value {
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+}
+
+.revenue-trend-row {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.revenue-trend-month {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.revenue-trend-bars {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.revenue-trend-bars .revenue-bar-row {
+  grid-template-columns: 70px 1fr auto;
+}
+
+.revenue-recent {
+  margin-top: 1rem;
+}
+
+.revenue-recent h4 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
 .fees-selection-bar {
   margin-top: 1rem;
   border: 1px solid var(--border);

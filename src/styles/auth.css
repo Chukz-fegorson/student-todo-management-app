@@ -621,6 +621,45 @@
   font-weight: 500;
 }
 
+.auth-biometric-prompt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(6, 10, 20, 0.85);
+  backdrop-filter: blur(4px);
+  z-index: 10;
+}
+
+.auth-biometric-prompt-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.5rem;
+  max-width: 360px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.auth-biometric-prompt-card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.auth-biometric-prompt-card p {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.auth-biometric-prompt-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
 /* Problem cards */
 .auth-landing-problem-card {
   background: rgba(255, 255, 255, 0.03);

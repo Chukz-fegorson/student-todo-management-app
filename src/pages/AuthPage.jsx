@@ -7,6 +7,13 @@ import {
   getLgaOptionsForState,
 } from "../lib/locationData";
 import { setSession } from "../lib/storage";
+import {
+  authenticateWithFingerprint,
+  hasRegisteredCredential,
+  isWebAuthnAvailable,
+  registerFingerprintCredential,
+  rememberCredentialEmail,
+} from "../lib/webAuthn";
 
 const roleOptions = [
   { id: "student", label: ROLE_LABELS.student },
@@ -591,7 +598,10 @@ export default function AuthPage({ onLogin }) {
   const [schools, setSchools] = useState([]);
   const [loadingSchools, setLoadingSchools] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [showBiometricPrompt, setShowBiometricPrompt] = useState(false);
+  const [pendingLogin, setPendingLogin] = useState(null);
   const authCardRef = useRef(null);
+  const biometricAvailable = isWebAuthnAvailable();
 
   const [form, setForm] = useState({
     name: "",
@@ -697,12 +707,71 @@ export default function AuthPage({ onLogin }) {
 
       setToken(data.token);
       setSession(data.user);
-      onLogin(data.user);
+      rememberCredentialEmail(email);
+
+      if (biometricAvailable && !hasRegisteredCredential(email)) {
+        setPendingLogin(data);
+        setShowBiometricPrompt(true);
+      } else {
+        onLogin(data.user);
+      }
     } catch (err) {
       setError(err.message || "Login failed");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleBiometricLogin() {
+    if (busy) return;
+    setError("");
+    setInfo("");
+
+    try {
+      setBusy(true);
+      const data = await authenticateWithFingerprint(email);
+      setToken(data.token);
+      setSession(data.user);
+      rememberCredentialEmail(email);
+      onLogin(data.user);
+    } catch (err) {
+      setError(err.message || "Fingerprint sign-in failed. Use your password.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function enableBiometricLogin() {
+    if (!pendingLogin) return;
+    setError("");
+    setInfo("");
+
+    try {
+      setBusy(true);
+      await registerFingerprintCredential(email);
+      setInfo("Fingerprint login enabled for this device.");
+      setTimeout(() => {
+        setShowBiometricPrompt(false);
+        onLogin(pendingLogin.user);
+        setPendingLogin(null);
+      }, 800);
+    } catch (err) {
+      setError(err.message || "Could not enable fingerprint login.");
+      setTimeout(() => {
+        setShowBiometricPrompt(false);
+        onLogin(pendingLogin.user);
+        setPendingLogin(null);
+      }, 1200);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function skipBiometricLogin() {
+    if (!pendingLogin) return;
+    setShowBiometricPrompt(false);
+    onLogin(pendingLogin.user);
+    setPendingLogin(null);
   }
 
   async function register() {
@@ -1376,6 +1445,17 @@ export default function AuthPage({ onLogin }) {
               </button>
             )}
 
+            {tab === "login" && biometricAvailable && hasRegisteredCredential(email) && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-full"
+                disabled={busy}
+                onClick={handleBiometricLogin}
+              >
+                {busy ? "Please wait..." : "Sign in with fingerprint / face unlock"}
+              </button>
+            )}
+
             <button
               type="button"
               className="btn btn-primary btn-full"
@@ -1389,6 +1469,36 @@ export default function AuthPage({ onLogin }) {
                   : `Create ${ROLE_LABELS[role]} Account`}
             </button>
           </>
+        )}
+
+        {showBiometricPrompt && pendingLogin && (
+          <div className="auth-biometric-prompt">
+            <div className="auth-biometric-prompt-card">
+              <h3>Sign in faster next time?</h3>
+              <p>
+                Enable fingerprint or face unlock on this device so you do not have to type
+                your password every time.
+              </p>
+              <div className="auth-biometric-prompt-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-full"
+                  disabled={busy}
+                  onClick={enableBiometricLogin}
+                >
+                  {busy ? "Please wait..." : "Enable fingerprint login"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-full"
+                  disabled={busy}
+                  onClick={skipBiometricLogin}
+                >
+                  Not now
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
       )}

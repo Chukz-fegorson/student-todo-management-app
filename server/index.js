@@ -13,6 +13,7 @@ const {
 const { registerParentRoutes } = require("./parentRoutes");
 const { registerAdminRoutes } = require("./adminRoutes");
 const { registerAuthRoutes } = require("./routes/auth");
+const { registerWebAuthnRoutes } = require("./routes/webauthn");
 const { registerAnalyticsRoutes } = require("./routes/analytics");
 const { registerTasksRoutes } = require("./routes/tasks");
 const { registerNotificationsRoutes } = require("./routes/notifications");
@@ -3014,6 +3015,24 @@ registerAuthRoutes({
   isUnder18Dob,
 });
 
+const webAuthn = registerWebAuthnRoutes({
+  app,
+  asyncRoute,
+  auth,
+  normalizeText,
+  normalizeEmail,
+  normalizeOptionalText,
+  pool,
+  makeId,
+  nowIso,
+  findUserById,
+  signToken,
+  safeAudit,
+  requestIp,
+  mapUser,
+  APP_BASE_URL,
+});
+
 registerCoursesRoutes({
   ROLE,
   app,
@@ -3289,6 +3308,7 @@ function ensureBootstrapped() {
     bootstrapPromise = (async () => {
       await bootstrapSchema();
       await bootstrapCommerceFeedSchema(pool);
+      await webAuthn.bootstrapSchema();
       await bootstrapFirstAdmin();
     })().catch((error) => {
       // Allow a later request to retry after a transient failure.

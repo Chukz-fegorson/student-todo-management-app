@@ -47,6 +47,8 @@ export function useFeesWorkspace({ user, navRoute }) {
   const [selectedPlanIds, setSelectedPlanIds] = useState([]);
   const [paymentDrafts, setPaymentDrafts] = useState({});
   const [schoolReceiptNotes, setSchoolReceiptNotes] = useState({});
+  const [defaulters, setDefaulters] = useState([]);
+  const [defaulterSummary, setDefaulterSummary] = useState({});
 
   const isStudent = user.role === "student";
   const canManageFees =
@@ -95,6 +97,22 @@ export function useFeesWorkspace({ user, navRoute }) {
   useEffect(() => {
     loadData();
   }, [loadData, user.id]);
+
+  const loadDefaulters = useCallback(async () => {
+    if (!canManageFees) return;
+    try {
+      setError("");
+      const data = await apiGet("/fees/defaulters");
+      setDefaulters(Array.isArray(data?.defaulters) ? data.defaulters : []);
+      setDefaulterSummary(data?.summary || {});
+    } catch (err) {
+      setError(err.message || "Failed to load defaulters");
+    }
+  }, [canManageFees]);
+
+  useEffect(() => {
+    loadDefaulters();
+  }, [loadDefaulters]);
 
   const getPaymentDraft = useCallback(
     (invoice) => {
@@ -730,6 +748,8 @@ export function useFeesWorkspace({ user, navRoute }) {
     createInvoices,
     createPlan,
     createStudentInvoiceFromPlans,
+    defaulters,
+    defaulterSummary,
     defaultPaymentProvider,
     error,
     getPaymentDraft,
@@ -737,6 +757,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     invoiceForm,
     isStudent,
     jumpToInvoice,
+    loadDefaulters,
     loading,
     markInvoicePaid,
     notice,

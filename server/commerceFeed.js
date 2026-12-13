@@ -2831,6 +2831,108 @@ function registerCommerceFeedRoutes({
     })
   );
 
+  app.get(
+    "/fees/defaulters",
+    auth,
+    requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const actor = req.user;
+      const params = [];
+      const clauses = ["i.status IN ('Unpaid', 'PendingConfirmation')"];
+
+      if (actor.role === ROLE.SCHOOL) {
+        if (!actor.school_id) return res.json({ defaulters: [], summary: {} });
+        params.push(actor.school_id);
+        clauses.push(`i.school_id = $${params.length}`);
+      } else if (actor.role === ROLE.STATE) {
+        if (!actor.state_name) return res.json({ defaulters: [], summary: {} });
+        params.push(actor.state_name.toLowerCase());
+        clauses.push(`LOWER(school.state_name) = $${params.length}`);
+      }
+
+      const result = await pool.query(
+        `
+          SELECT
+            i.id AS invoice_id,
+            i.title,
+            i.amount_kobo,
+            i.due_at,
+            i.status,
+            i.student_id,
+            student.name AS student_name,
+            student.email AS student_email,
+            student.phone AS student_phone,
+            school.id AS school_id,
+            school.name AS school_name
+          FROM sf_fee_invoices i
+          JOIN sf_users student ON student.id = i.student_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE ${clauses.join(" AND ")}
+          ORDER BY i.due_at ASC NULLS LAST, student.name ASC
+          LIMIT 1000
+        `,
+        params
+      );
+
+      const now = new Date();
+      const rows = result.rows.map((row) => ({
+        invoiceId: row.invoice_id,
+        title: row.title,
+        amountNaira: Number(row.amount_kobo || 0) / 100,
+        dueAt: row.due_at,
+        status: row.status,
+        isOverdue: row.due_at ? new Date(row.due_at) < now : false,
+        studentId: row.student_id,
+        studentName: row.student_name,
+        studentEmail: row.student_email,
+        studentPhone: row.student_phone,
+        schoolId: row.school_id,
+        schoolName: row.school_name,
+      }));
+
+      const byStudent = new Map();
+      let totalOutstandingKobo = 0;
+      let overdueCount = 0;
+
+      for (const row of rows) {
+        totalOutstandingKobo += row.amountNaira * 100;
+        if (row.isOverdue) overdueCount += 1;
+        const existing = byStudent.get(row.studentId);
+        if (!existing) {
+          byStudent.set(row.studentId, {
+            studentId: row.studentId,
+            studentName: row.studentName,
+            studentEmail: row.studentEmail,
+            studentPhone: row.studentPhone,
+            schoolId: row.schoolId,
+            schoolName: row.schoolName,
+            invoices: [row],
+            totalOutstandingNaira: row.amountNaira,
+            overdueInvoiceCount: row.isOverdue ? 1 : 0,
+          });
+        } else {
+          existing.invoices.push(row);
+          existing.totalOutstandingNaira += row.amountNaira;
+          if (row.isOverdue) existing.overdueInvoiceCount += 1;
+        }
+      }
+
+      const defaulters = Array.from(byStudent.values()).sort(
+        (a, b) => b.totalOutstandingNaira - a.totalOutstandingNaira
+      );
+
+      return res.json({
+        defaulters,
+        summary: {
+          totalDefaulters: defaulters.length,
+          totalOutstandingInvoices: rows.length,
+          totalOutstandingNaira: totalOutstandingKobo / 100,
+          overdueInvoiceCount: overdueCount,
+        },
+      });
+    })
+  );
+
   app.put(
     "/market/products/:id",
     auth,

@@ -254,6 +254,11 @@ async function downloadPdfReceipt(payment) {
   }
 }
 
+function isInvoiceOverdue(invoice) {
+  if (!invoice?.dueAt || invoice.status === "Paid" || invoice.status === "Cancelled") return false;
+  return new Date(invoice.dueAt) < new Date();
+}
+
 function downloadPaymentReceipt(payment) {
   const evidenceList = Array.isArray(payment.receiptMedia)
     ? payment.receiptMedia
@@ -417,6 +422,8 @@ export default function FeesWorkspace({ user, navRoute }) {
     createInvoices,
     createPlan,
     createStudentInvoiceFromPlans,
+    defaulters,
+    defaulterSummary,
     defaultPaymentProvider,
     error,
     getPaymentDraft,
@@ -424,6 +431,7 @@ export default function FeesWorkspace({ user, navRoute }) {
     invoiceForm,
     isStudent,
     jumpToInvoice,
+    loadDefaulters,
     loading,
     markInvoicePaid,
     notice,
@@ -793,6 +801,9 @@ export default function FeesWorkspace({ user, navRoute }) {
                     <span>{invoice.schoolName || "School"}</span>
                     <span>|</span>
                     <span>{invoice.status}</span>
+                    {isInvoiceOverdue(invoice) && (
+                      <span className="badge badge-deadline overdue">Overdue</span>
+                    )}
                   </div>
                 </div>
                 <div style={{ fontWeight: 700 }}>
@@ -1070,6 +1081,82 @@ export default function FeesWorkspace({ user, navRoute }) {
           {!invoices.length && <div className="empty-col">No invoices yet.</div>}
         </div>
       </div>
+
+      {canManageFees && (
+        <div className="panel panel-elevated" style={{ marginTop: "1rem" }}>
+          <div className="panel-kicker">Defaulters</div>
+          <div className="panel-title">
+            Outstanding Fees ({defaulterSummary.totalDefaulters || 0} students)
+          </div>
+          <div className="panel-copy">
+            See who still owes money, how much, and which invoices are overdue so follow-up is targeted.
+          </div>
+          <div className="module-highlight-row" style={{ marginBottom: "0.75rem" }}>
+            <span className="module-highlight-pill">
+              Outstanding: N{Number(defaulterSummary.totalOutstandingNaira || 0).toLocaleString()}
+            </span>
+            <span className="module-highlight-pill">
+              {defaulterSummary.totalOutstandingInvoices || 0} unpaid invoice
+              {defaulterSummary.totalOutstandingInvoices === 1 ? "" : "s"}
+            </span>
+            <span className="module-highlight-pill">
+              {defaulterSummary.overdueInvoiceCount || 0} overdue
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            style={{ marginBottom: "0.75rem" }}
+            onClick={loadDefaulters}
+          >
+            Refresh defaulters
+          </button>
+          <div className="calendar-list">
+            {defaulters.map((defaulter) => (
+              <div key={defaulter.studentId} className="review-card">
+                <div className="review-card-header">
+                  <div>
+                    <div className="review-card-title">{defaulter.studentName}</div>
+                    <div className="review-card-meta">
+                      <span>{defaulter.schoolName || "School"}</span>
+                      <span>|</span>
+                      <span>{defaulter.invoices?.length || 0} invoice(s)</span>
+                      {defaulter.overdueInvoiceCount > 0 && (
+                        <span className="badge badge-deadline overdue">
+                          {defaulter.overdueInvoiceCount} overdue
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div style={{ fontWeight: 700 }}>
+                    N{Number(defaulter.totalOutstandingNaira || 0).toLocaleString()}
+                  </div>
+                </div>
+                {defaulter.studentEmail && (
+                  <div className="calendar-meta">{defaulter.studentEmail}</div>
+                )}
+                {defaulter.studentPhone && (
+                  <div className="calendar-meta">{defaulter.studentPhone}</div>
+                )}
+                <div style={{ marginTop: "0.45rem" }}>
+                  {defaulter.invoices?.map((invoice) => (
+                    <div key={invoice.invoiceId} className="calendar-meta">
+                      {invoice.title} — N{Number(invoice.amountNaira || 0).toLocaleString()}
+                      {invoice.isOverdue ? " (overdue" : " (due"}
+                      {invoice.dueAt ? ` ${formatDateTime(invoice.dueAt)})` : ")"}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {!defaulters.length && (
+              <div className="empty-col">
+                {loading ? "Loading defaulters..." : "No outstanding invoices."}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {canManageFees && (
         <div className="panel panel-elevated" style={{ marginTop: "1rem" }}>

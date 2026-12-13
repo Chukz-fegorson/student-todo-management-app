@@ -232,9 +232,7 @@ function LandingPanel({ onSignIn, onGetStarted }) {
         <div className="auth-landing-hero">
           <div className="auth-landing-hero-copy">
             <span className="auth-landing-eyebrow">Education operations platform</span>
-            <h1>
-              One place where Nigerian schools, teachers, students, and parents stay in sync.
-            </h1>
+            <h1>Every role in Nigerian schools, connected.</h1>
             <p>
               StudyFlow replaces scattered notebooks, WhatsApp threads, and paper fee receipts with
               one role-aware workspace: assignments, payments, parent visibility, and government

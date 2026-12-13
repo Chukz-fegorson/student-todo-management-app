@@ -34,6 +34,21 @@ on Neon Postgres. Nothing else needs to be created.
 It reads `server\.env.production.local`, created by
 `vercel env pull .env.production.local --environment production`.
 
+**Merge live data into the LOCAL database (periodic sync):**
+```powershell
+.\scripts\sync-cloud-to-local.ps1              # merge live -> local now
+.\scripts\sync-cloud-to-local.ps1 -DryRun      # show live row counts only
+.\scripts\sync-cloud-to-local.ps1 -Register    # install hourly Windows task
+.\scripts\sync-cloud-to-local.ps1 -Unregister  # remove the task
+```
+The sync is an **upsert by primary key**: live rows are inserted or updated,
+and any local-only rows are left untouched. So your local Postgres becomes
+"live data + whatever you added locally". A Windows Scheduled Task named
+`StudyFlow Sync Live DB to Local` runs it hourly.
+
+> Note: this intentionally **does not** truncate. It never deletes local rows.
+> If you ever want a clean mirror instead, run a manual truncate first.
+
 **Redeploy after changes:**
 ```powershell
 # frontend

@@ -130,6 +130,23 @@ export function useFeesWorkspace({ user, navRoute }) {
     }
   }, [canManageFees]);
 
+  const lookupPaymentsByReference = useCallback(
+    async (reference) => {
+      if (!canManageFees || !reference) return [];
+      const data = await apiGet(`/fees/payments/by-reference?reference=${encodeURIComponent(reference)}`);
+      return Array.isArray(data) ? data : [];
+    },
+    [canManageFees]
+  );
+
+  const bulkConfirmByReference = useCallback(
+    async (reference) => {
+      if (!canManageFees || !reference) return { confirmed: 0, payments: [] };
+      return await apiPost("/fees/payments/bulk-confirm-by-reference", { reference });
+    },
+    [canManageFees]
+  );
+
   useEffect(() => {
     loadRevenueSummary();
   }, [loadRevenueSummary]);
@@ -762,6 +779,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     addReceiptUrl,
     availableProviders,
     busy,
+    bulkConfirmByReference,
     canManageFees,
     confirmPayment,
     confirmedPayments,
@@ -781,6 +799,7 @@ export function useFeesWorkspace({ user, navRoute }) {
     loadDefaulters,
     loadRevenueSummary,
     loading,
+    lookupPaymentsByReference,
     markInvoicePaid,
     notice,
     onlineCheckoutReady,

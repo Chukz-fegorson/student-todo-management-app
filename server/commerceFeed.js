@@ -2779,6 +2779,167 @@ function registerCommerceFeedRoutes({
   );
 
   app.get(
+    "/fees/payments/by-reference",
+    auth,
+    requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const reference = normalizeOptionalText(req.query.reference);
+      if (!reference) {
+        return res.status(400).json({ error: "reference query parameter is required" });
+      }
+      const actor = req.user;
+      const params = [reference.toLowerCase()];
+      const clauses = ["LOWER(p.transaction_reference) = $1"];
+
+      if (actor.role === ROLE.SCHOOL) {
+        if (!actor.school_id) return res.json([]);
+        params.push(actor.school_id);
+        clauses.push(`i.school_id = $${params.length}`);
+      } else if (actor.role === ROLE.STATE) {
+        if (!actor.state_name) return res.json([]);
+        params.push(actor.state_name.toLowerCase());
+        clauses.push(`LOWER(school.state_name) = $${params.length}`);
+      }
+
+      const result = await pool.query(
+        `
+          SELECT
+            p.*,
+            i.title AS invoice_title,
+            i.student_id,
+            i.school_id,
+            i.amount_kobo AS invoice_amount_kobo,
+            i.issued_by_user_id,
+            student.name AS student_name,
+            school.name AS school_name,
+            school.state_name AS school_state_name
+          FROM sf_fee_payments p
+          JOIN sf_fee_invoices i ON i.id = p.invoice_id
+          JOIN sf_users student ON student.id = i.student_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE ${clauses.join(" AND ")}
+          ORDER BY p.created_at DESC
+          LIMIT 50
+        `,
+        params
+      );
+
+      return res.json(result.rows.map((row) => mapPaymentRow(row, actor)));
+    })
+  );
+
+  app.post(
+    "/fees/payments/bulk-confirm-by-reference",
+    auth,
+    requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const reference = normalizeOptionalText(req.body.reference);
+      if (!reference) {
+        return res.status(400).json({ error: "reference is required" });
+      }
+      const actor = req.user;
+      const params = [reference.toLowerCase(), "PendingConfirmation"];
+      const clauses = [
+        "LOWER(p.transaction_reference) = $1",
+        "p.status = $2",
+      ];
+
+      if (actor.role === ROLE.SCHOOL) {
+        if (!actor.school_id) return res.json({ confirmed: 0, payments: [] });
+        params.push(actor.school_id);
+        clauses.push(`i.school_id = $${params.length}`);
+      } else if (actor.role === ROLE.STATE) {
+        if (!actor.state_name) return res.json({ confirmed: 0, payments: [] });
+        params.push(actor.state_name.toLowerCase());
+        clauses.push(`LOWER(school.state_name) = $${params.length}`);
+      }
+
+      const result = await pool.query(
+        `
+          SELECT
+            p.*,
+            i.student_id,
+            i.school_id,
+            i.amount_kobo AS invoice_amount_kobo,
+            school.state_name AS school_state_name
+          FROM sf_fee_payments p
+          JOIN sf_fee_invoices i ON i.id = p.invoice_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE ${clauses.join(" AND ")}
+          ORDER BY p.created_at ASC
+          LIMIT 100
+        `,
+        params
+      );
+
+      const client = await pool.connect();
+      const confirmed = [];
+      try {
+        await client.query("BEGIN");
+        for (const payment of result.rows) {
+          // Only auto-confirm if the payment amount exactly matches the invoice amount.
+          if (Number(payment.amount_kobo) !== Number(payment.invoice_amount_kobo)) {
+            continue;
+          }
+
+          const school = { id: payment.school_id, state_name: payment.school_state_name };
+          if (!actorCanAccessSchool(actor, school)) {
+            continue;
+          }
+
+          const receiptNo = `SF-REC-${new Date()
+            .toISOString()
+            .slice(0, 10)
+            .replace(/-/g, "")}-${makeCode(6)}`;
+
+          await client.query(
+            `
+              UPDATE sf_fee_payments
+              SET status = 'Confirmed', receiver_user_id = $1, confirmed_at = $2,
+                  school_receipt_no = $3, school_receipt_issued_at = $4, updated_at = $5
+              WHERE id = $6
+            `,
+            [actor.id, nowIso(), receiptNo, nowIso(), nowIso(), payment.id]
+          );
+
+          await client.query(
+            `
+              UPDATE sf_fee_invoices
+              SET status = 'Paid', paid_at = $1, updated_at = $2
+              WHERE id = $3
+            `,
+            [nowIso(), nowIso(), payment.invoice_id]
+          );
+
+          safeNotify([payment.student_id].filter(Boolean), {
+            actorUserId: actor.id,
+            type: "fee_payment_confirmed",
+            title: "School fee payment confirmed",
+            body: `Your payment with reference ${payment.transaction_reference || reference} was confirmed. Receipt No: ${receiptNo}.`,
+            entityType: "fee_payment",
+            entityId: payment.id,
+          });
+
+          confirmed.push({
+            id: payment.id,
+            invoiceId: payment.invoice_id,
+            receiptNo,
+            amountNaira: Number(payment.amount_kobo) / 100,
+          });
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+
+      return res.json({ confirmed: confirmed.length, payments: confirmed });
+    })
+  );
+
+  app.get(
     "/fees/revenue-summary",
     auth,
     requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),

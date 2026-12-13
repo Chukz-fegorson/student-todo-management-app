@@ -8,6 +8,7 @@ import {
 } from "../lib/fees";
 import { useFeesWorkspace } from "../hooks/useFeesWorkspace";
 import RevenueDashboard from "./RevenueDashboard";
+import ReferenceLookup from "./ReferenceLookup";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -416,6 +417,7 @@ export default function FeesWorkspace({ user, navRoute }) {
     addReceiptFiles,
     addReceiptUrl,
     busy,
+    bulkConfirmByReference,
     canManageFees,
     confirmPayment,
     confirmedPayments,
@@ -435,6 +437,7 @@ export default function FeesWorkspace({ user, navRoute }) {
     loadDefaulters,
     loadRevenueSummary,
     loading,
+    lookupPaymentsByReference,
     markInvoicePaid,
     notice,
     onlineCheckoutReady,
@@ -1179,6 +1182,14 @@ export default function FeesWorkspace({ user, navRoute }) {
           <div className="panel-copy">
             Review uploaded evidence, confirm payment, and issue official school receipts from one queue.
           </div>
+
+          <ReferenceLookup
+            busy={busy}
+            onLookup={lookupPaymentsByReference}
+            onBulkConfirm={bulkConfirmByReference}
+            onConfirmOne={(paymentId) => confirmPayment(paymentId)}
+          />
+
           <div className="calendar-list">
             {pendingPayments.map((payment) => (
               <div

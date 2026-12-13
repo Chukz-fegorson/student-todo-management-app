@@ -1,7 +1,7 @@
 {
-  "name": "server",
+  "name": "studyflow-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "StudyFlow API server",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

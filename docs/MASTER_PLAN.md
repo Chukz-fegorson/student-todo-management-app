@@ -1,9 +1,9 @@
 # StudyFlow Master Plan
 
 **Version:** v3 consolidated build  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-13  
 **Branch:** `v3` on GitHub  
-**Status:** Local backend, frontend and database are running; branch pushed to GitHub.
+**Status:** Admin Phase 1 and Phase 2 complete. Local backend, frontend and database are running; branch pushed to GitHub.
 
 ---
 
@@ -20,7 +20,7 @@ StudyFlow is a role-based education operations platform for Nigerian schools. It
 | `school` | Assign and grade tasks, run courses, issue invoices, view analytics |
 | `state` | State-level oversight and analytics |
 | `federal` | Nationwide oversight and analytics |
-| `admin` *(planned)* | Platform operator: key management, user management, audit |
+| `admin` | Platform operator: key management, user management, audit |
 
 ### What is working today
 
@@ -31,7 +31,8 @@ StudyFlow is a role-based education operations platform for Nigerian schools. It
 - Marketplace and community feed
 - School directory and registration
 - Governance "intervention intelligence" panel (trends, alerts, intervention queue)
-- PostgreSQL with 34 tables, auto-bootstrapped
+- Admin platform: signup keys, user/school management, audit log, CSV export
+- PostgreSQL with 34+ tables, auto-bootstrapped
 - One-click local startup via `Start-StudyFlow.cmd` / `npm run dev`
 
 ### What is missing or incomplete
@@ -39,10 +40,10 @@ StudyFlow is a role-based education operations platform for Nigerian schools. It
 - Real Paystack checkout, webhooks and reconciliation
 - AI routes (`/ai/*`)
 - Marketplace wallet
-- Backend tests
-- Schema migrations
-- Admin platform management
-- Production hardening
+- Backend API tests
+- Schema migrations framework
+- Production hardening (rate limiting, helmet, input validation, 2FA plan)
+- Responsive/PWA pass for remaining screens
 
 ---
 
@@ -198,14 +199,11 @@ Academics, fees, parents and governance analytics in one system, built for Niger
 
 ## 4. Current execution priorities
 
-1. **Admin page Phase 1** (`docs/ADMIN_PAGE_PLAN.md`)
-   - Admin role and first-admin bootstrap
-   - Database-backed signup keys with admin UI
-   - User suspension
-   - Audit logging
-2. **Paystack integration**
-3. **Backend tests and migrations**
-4. **Pilot preparation**
+1. ✅ **Admin platform** (`docs/ADMIN_PAGE_PLAN.md`)
+   - Phase 1 and Phase 2 complete: role, signup keys, user/school management, audit log, CSV export
+2. **Paystack integration** — checkout, webhooks, reconciliation
+3. **Backend API tests and schema migrations**
+4. **Pilot preparation** — hardening, responsive/PWA pass, documentation
 
 ---
 

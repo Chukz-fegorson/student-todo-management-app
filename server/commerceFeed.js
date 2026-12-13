@@ -2094,10 +2094,13 @@ function registerCommerceFeedRoutes({
               id, invoice_id, payer_user_id, receiver_user_id, amount_kobo,
               status, confirmation_code, payment_method, transaction_reference,
               paid_for_label, receipt_media, notes,
-              student_marked_at, confirmed_at, school_receipt_issued_at,
-              rejected_at, created_at, updated_at
+              payment_provider, provider_reference, checkout_url, access_code,
+              student_marked_at, confirmed_at, school_receipt_issued_at, rejected_at
             )
-            VALUES ($1,$2,$3,NULL,$4,'PendingConfirmation',$5,$6,$7,$8,$9::jsonb,$10,$11,NULL,NULL,$12,$13)
+            VALUES (
+              $1,$2,$3,NULL,$4,'PendingConfirmation',$5,$6,$7,$8,$9::jsonb,$10,
+              NULL,NULL,NULL,NULL,$11,NULL,NULL,NULL
+            )
           `,
           [
             paymentId,
@@ -2110,8 +2113,6 @@ function registerCommerceFeedRoutes({
             paidForLabel,
             JSON.stringify(receiptMedia),
             normalizeOptionalText(req.body.notes),
-            nowIso(),
-            nowIso(),
             nowIso(),
           ]
         );

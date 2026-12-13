@@ -75,6 +75,7 @@ function registerAuthRoutes(deps) {
       let stateName = normalizeOptionalText(req.body.stateName || req.body.state);
       let lgaName = normalizeOptionalText(req.body.lgaName || req.body.lga);
       let gradeLevel = normalizeOptionalText(req.body.grade);
+      const dateOfBirth = normalizeOptionalText(req.body.dateOfBirth || req.body.dob);
       const relationshipLabel = normalizeOptionalText(req.body.relationshipLabel);
       const addressLine = normalizeOptionalText(
         req.body.addressLine || req.body.location
@@ -199,8 +200,8 @@ function registerAuthRoutes(deps) {
         `
           INSERT INTO sf_users (
             id, name, email, password_hash, role, school_id,
-            state_name, lga_name, grade_level, parent_link_code, address_line, created_at
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+            state_name, lga_name, grade_level, date_of_birth, parent_link_code, address_line, created_at
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         `,
         [
           userId,
@@ -212,6 +213,7 @@ function registerAuthRoutes(deps) {
           stateName,
           lgaName,
           gradeLevel,
+          dateOfBirth,
           parentLinkCode,
           addressLine,
           nowIso(),

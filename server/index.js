@@ -478,6 +478,7 @@ function mapUser(row, options = {}) {
     bankAccountName: includeBankDetails ? row.bank_account_name || "" : "",
     bankAccountNumber: includeBankDetails ? row.bank_account_number || "" : "",
     isIdentityVerified: Boolean(row.is_identity_verified),
+    parentLinkCode: row.parent_link_code || null,
     createdAt: row.created_at || null,
   };
 }

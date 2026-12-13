@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 const realFetch = globalThis.fetch;
 
 function mockFetch(responseMap) {
-  globalThis.fetch = async (url, options = {}) => {
+  globalThis.fetch = async (url) => {
     const entry = responseMap.find((r) => url.includes(r.path));
     if (!entry) {
       throw new Error(`Unexpected fetch: ${url}`);

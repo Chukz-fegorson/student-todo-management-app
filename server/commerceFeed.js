@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { createIndexIfColumnsExist } = require("./schemaUtils");
+const { generateFeeReceipt } = require("./receiptPdf");
 
 // This file handles StudyFlow commerce + community side:
 // fees, marketplace, credibility, orders, and feed posts.
@@ -1077,6 +1078,11 @@ async function bootstrapCommerceFeedSchema(pool) {
       ADD COLUMN IF NOT EXISTS provider_reference TEXT,
       ADD COLUMN IF NOT EXISTS checkout_url TEXT,
       ADD COLUMN IF NOT EXISTS access_code TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE sf_fee_invoices
+      ADD COLUMN IF NOT EXISTS last_reminded_at TIMESTAMPTZ
   `);
 
   await pool.query(`
@@ -2716,6 +2722,59 @@ function registerCommerceFeedRoutes({
       });
 
       return res.json({ ok: true, outcome: "confirmed" });
+    })
+  );
+
+  app.get(
+    "/fees/payments/:id/receipt.pdf",
+    auth,
+    requireRole([ROLE.STUDENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const paymentId = normalizeText(req.params.id);
+      const result = await pool.query(
+        `
+          SELECT
+            p.*,
+            i.title AS invoice_title,
+            i.student_id,
+            i.school_id,
+            i.issued_by_user_id,
+            student.name AS student_name,
+            school.name AS school_name,
+            school.state_name AS school_state_name
+          FROM sf_fee_payments p
+          JOIN sf_fee_invoices i ON i.id = p.invoice_id
+          JOIN sf_users student ON student.id = i.student_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE p.id = $1
+          LIMIT 1
+        `,
+        [paymentId]
+      );
+      const row = result.rows[0];
+      if (!row) return res.status(404).json({ error: "Payment not found" });
+
+      const isStudent = req.user.role === ROLE.STUDENT;
+      const canManageFees =
+        req.user.role === ROLE.SCHOOL ||
+        req.user.role === ROLE.STATE ||
+        req.user.role === ROLE.FEDERAL;
+      if (isStudent && row.student_id !== req.user.id) {
+        return res.status(403).json({ error: "Payment is outside your scope" });
+      }
+      if (canManageFees && row.school_id !== req.user.school_id && req.user.role !== ROLE.STATE && req.user.role !== ROLE.FEDERAL) {
+        return res.status(403).json({ error: "Payment is outside your scope" });
+      }
+
+      const payment = mapPaymentRow(row, req.user);
+      const pdf = await generateFeeReceipt(payment, { name: row.school_name });
+
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="studyflow-receipt-${payment.schoolReceiptNo || payment.id}.pdf"`
+      );
+      return res.send(pdf);
     })
   );
 

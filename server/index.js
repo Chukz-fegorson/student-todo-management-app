@@ -28,6 +28,7 @@ const {
   sendPushNotification,
   sendPushToUsers,
 } = require("./pushNotifications");
+const { startScheduledJobs } = require("./scheduledJobs");
 
 // This file is the main StudyFlow API server.
 // Think of it as the "school principal" that coordinates auth, tasks,
@@ -3361,6 +3362,7 @@ function ensureBootstrapped() {
 
 async function start() {
   await ensureBootstrapped();
+  startScheduledJobs({ pool, safeNotify, nowIso });
   const port = Number(process.env.PORT) || 4000;
   app.listen(port, () => {
     console.log(`StudyFlow backend running on http://localhost:${port}`);

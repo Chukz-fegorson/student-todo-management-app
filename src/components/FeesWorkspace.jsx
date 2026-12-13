@@ -1,4 +1,5 @@
 import { formatDateTime } from "../lib/helpers";
+import { getToken } from "../lib/storage";
 import {
   amountNairaFromInvoice,
   amountNairaFromPlan,
@@ -226,6 +227,31 @@ function buildDetailRows(rows) {
       `
     )
     .join("");
+}
+
+async function downloadPdfReceipt(payment) {
+  try {
+    const response = await fetch(`/fees/payments/${payment.id}/receipt.pdf`, {
+      headers: {
+        Authorization: `Bearer ${getToken() || ""}`,
+      },
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => "Could not download PDF receipt.");
+      throw new Error(text);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `studyflow-receipt-${payment.schoolReceiptNo || payment.id}.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1200);
+  } catch (err) {
+    window.alert(err.message || "Could not download PDF receipt.");
+  }
 }
 
 function downloadPaymentReceipt(payment) {
@@ -1215,6 +1241,13 @@ export default function FeesWorkspace({ user, navRoute }) {
                   onClick={() => downloadPaymentReceipt(payment)}
                 >
                   Download Receipt
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => downloadPdfReceipt(payment)}
+                >
+                  Download PDF
                 </button>
               </div>
             </div>

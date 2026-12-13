@@ -19,6 +19,7 @@ const { registerNotificationsRoutes } = require("./routes/notifications");
 const { registerCollaborationRoutes } = require("./routes/collaboration");
 const { registerCoursesRoutes } = require("./routes/courses");
 const { registerDirectoryRoutes } = require("./routes/directory");
+const { registerSystemRoutes } = require("./routes/system");
 
 // This file is the main StudyFlow API server.
 // Think of it as the "school principal" that coordinates auth, tasks,
@@ -2934,17 +2935,11 @@ const auth = asyncRoute(async (req, res, next) => {
   return next();
 });
 
-app.get("/", (req, res) => {
-  res.json({ ok: true, message: "StudyFlow backend is running" });
+registerSystemRoutes({
+  app,
+  asyncRoute,
+  pool,
 });
-
-app.get(
-  "/health",
-  asyncRoute(async (req, res) => {
-    await pool.query("SELECT 1 AS ok");
-    res.json({ ok: true });
-  })
-);
 
 registerDirectoryRoutes({
   app,

@@ -49,115 +49,121 @@ const AUTH_MODE_META = {
   },
 };
 
-const LANDING_FEATURES = [
+const PLATFORM_MODULES = [
   {
     icon: "📝",
-    title: "Assignments that don’t get lost",
-    description:
-      "Teachers assign, students submit, and grades flow back into one continuous workflow with deadline warnings before things slip.",
+    title: "Tasks & Assignments",
+    description: "Assign, submit, and grade work in one continuous workflow with deadline warnings.",
   },
   {
     icon: "💳",
-    title: "School fees with online checkout",
-    description:
-      "Issue fee plans and invoices, collect payments via Paystack or manual confirmation, and give parents instant receipt visibility.",
+    title: "Fees & Bill Payments",
+    description: "Create fee plans, issue invoices, and collect payments online via Paystack or manual confirmation.",
   },
   {
-    icon: "👨‍👩‍👧",
-    title: "Parents see warning signs early",
-    description:
-      "Link a parent to a child and they get progress, task status, and fee items in one place — no more WhatsApp screenshots.",
+    icon: "📈",
+    title: "Progress Tracking",
+    description: "Follow student performance, course progress, and completion rates without digging through paperwork.",
+  },
+  {
+    icon: "🎥",
+    title: "Collaboration Hub",
+    description: "Run meetings, share action items, and keep teachers, students, and parents aligned.",
+  },
+  {
+    icon: "💬",
+    title: "Community Chats",
+    description: "Structured school-wide and class-level conversations that replace scattered WhatsApp threads.",
   },
   {
     icon: "📊",
-    title: "State and federal oversight",
-    description:
-      "Spot weak schools, LGA pressure points, and intervention priorities across a state or the whole country without losing local detail.",
+    title: "Oversight Dashboards",
+    description: "Schools, state ministries, and federal coordinators see live signals and intervene early.",
   },
 ];
 
 const PROBLEM_CARDS = [
   {
-    icon: "📓",
-    title: "Assignments disappear",
-    line: "Tasks live in notebooks, chats, and memory — so deadlines get missed.",
+    icon: "😵‍💫",
+    title: "Operations are scattered",
+    line: "Assignments, fees, meetings, and messages live in different apps, notebooks, and chats.",
   },
   {
     icon: "💸",
-    title: "Fees are hard to track",
-    line: "Schools chase payments manually and parents rarely see what they owe.",
+    title: "Revenue collection is slow",
+    line: "Schools chase fees manually. Parents don’t know what they owe. Receipts get lost.",
   },
   {
     icon: "⏳",
-    title: "Parents are last to know",
-    line: "By the time a parent hears about a problem, it is already on a report card.",
+    title: "Progress is invisible",
+    line: "Parents and ministries only see results after it is too late to help.",
   },
   {
     icon: "🚨",
-    title: "Intervention is too late",
-    line: "States and ministries only see risk after schools have already failed.",
+    title: "Collaboration is noisy",
+    line: "Meetings, reminders, and follow-ups happen across WhatsApp, email, and phone calls.",
   },
 ];
 
 const HOW_IT_WORKS = [
   {
     step: "1",
-    icon: "📤",
-    title: "Teacher assigns work",
-    description: "Create tasks, set deadlines, and attach materials in seconds.",
+    icon: "🏫",
+    title: "School sets up",
+    description: "Register classes, fee plans, and staff. Invite teachers, students, and parents.",
   },
   {
     step: "2",
-    icon: "✅",
-    title: "Student submits",
-    description: "Students see exactly what is due next and hand it in from any device.",
+    icon: "⚡",
+    title: "Daily work flows",
+    description: "Assignments go out, fees get billed, and progress is tracked automatically.",
   },
   {
     step: "3",
-    icon: "🔔",
-    title: "Everyone stays informed",
-    description: "Parents, schools, and ministries get clear signals — not noise.",
+    icon: "🎯",
+    title: "Everyone acts early",
+    description: "Parents support, schools collect, and ministries intervene before small issues grow.",
   },
 ];
 
 const BEFORE_AFTER = [
-  { before: "WhatsApp groups full of lost homework photos", after: "One task list per student with deadlines" },
-  { before: "Paper fee receipts and unclear balances", after: "Invoices, payments, and receipts in one place" },
-  { before: "Parents hear about problems at term end", after: "Early alerts while the child can still catch up" },
-  { before: "Reports compiled manually for ministries", after: "Live dashboards across schools and LGAs" },
+  { before: "Lost homework in WhatsApp threads", after: "Clear task lists with deadlines and submissions" },
+  { before: "Paper fee receipts and unclear balances", after: "Online invoices, Paystack payments, and instant receipts" },
+  { before: "Reports compiled manually for ministries", after: "Live dashboards across schools, LGAs, and states" },
+  { before: "Scattered meeting notes and follow-ups", after: "One collaboration hub for classes and staff" },
 ];
 
 const ROLE_TEASERS = [
-  { role: "student", icon: "🎓", label: "Students", line: "Know the next task and deadline before it becomes a problem." },
-  { role: "parent", icon: "👨‍👩‍👧", label: "Parents", line: "Catch slippage early and support without guessing." },
-  { role: "school", icon: "🏫", label: "Schools", line: "Run academics and revenue from one cleaner surface." },
-  { role: "state", icon: "🏛️", label: "State Ministries", line: "Find intervention needs before weak schools spread failure." },
-  { role: "federal", icon: "🇳🇬", label: "Federal", line: "Compare state signals and coordinate national action." },
+  { role: "student", icon: "🎓", label: "Students", line: "Never miss an assignment, deadline, or fee notice again." },
+  { role: "parent", icon: "👨‍👩‍👧", label: "Parents", line: "See progress, fees, and school updates in one place." },
+  { role: "school", icon: "🏫", label: "Schools", line: "Run academics, payments, communication, and reporting from one surface." },
+  { role: "state", icon: "🏛️", label: "State Ministries", line: "Spot weak schools and LGA pressure points before they spread." },
+  { role: "federal", icon: "🇳🇬", label: "Federal", line: "Compare state signals and coordinate national education action." },
 ];
 
 const TESTIMONIALS = [
   {
-    quote: "I used to forget assignments. Now I open StudyFlow and see exactly what to do next.",
-    name: "Ada, SS2 student",
-    role: "student",
+    quote: "We stopped chasing parents for fees. Invoices go out, they pay online, and the receipt is instant.",
+    name: "Principal Bello",
+    role: "school",
   },
   {
-    quote: "I saw my son was falling behind in math two weeks before the test. We fixed it early.",
+    quote: "I can see my daughter’s tasks, fees, and progress without waiting for a parent-teacher meeting.",
     name: "Mrs. Okafor",
     role: "parent",
   },
   {
-    quote: "Fee collection used to take weeks. Parents pay online and the receipt is instant.",
-    name: "Principal Bello",
-    role: "school",
+    quote: "For the first time we have live data across schools in our state instead of quarterly paper reports.",
+    name: "Director of Education",
+    role: "state",
   },
 ];
 
 const STATS = [
-  { value: "7,800+", label: "demo accounts seeded" },
+  { value: "6", label: "integrated modules" },
   { value: "37", label: "Nigerian states covered" },
   { value: "5", label: "role-based workspaces" },
-  { value: "24/7", label: "visibility for parents" },
+  { value: "24/7", label: "visibility for everyone" },
 ];
 
 const ROLE_GUIDES = {
@@ -356,7 +362,14 @@ function BeforeAfterTable() {
 }
 
 function TestimonialCard({ quote, name, role }) {
-  const avatar = role === "student" ? "🎓" : role === "parent" ? "👨‍👩‍👧" : "🏫";
+  const avatarMap = {
+    student: "🎓",
+    parent: "👨‍👩‍👧",
+    school: "🏫",
+    state: "🏛️",
+    federal: "🇳🇬",
+  };
+  const avatar = avatarMap[role] || "🏫";
   return (
     <blockquote className="auth-landing-testimonial">
       <div className="auth-landing-testimonial-avatar">{avatar}</div>
@@ -393,11 +406,11 @@ function LandingPanel({ onSignIn, onGetStarted }) {
         <div className="auth-landing-hero">
           <div className="auth-landing-hero-copy">
             <span className="auth-landing-eyebrow">Education operations platform</span>
-            <h1>Every role in Nigerian schools, connected.</h1>
+            <h1>The operating system for Nigerian schools.</h1>
             <p>
-              StudyFlow replaces scattered notebooks, WhatsApp threads, and paper fee receipts with
-              one role-aware workspace: assignments, payments, parent visibility, and government
-              oversight connected end-to-end.
+              StudyFlow brings tasks, fees, progress tracking, collaboration, community chats, and
+              oversight into one platform — so students, parents, schools, and government work from
+              the same truth.
             </p>
             <div className="auth-landing-hero-actions">
               <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
@@ -413,7 +426,7 @@ function LandingPanel({ onSignIn, onGetStarted }) {
 
         <ScrollReveal>
           <div className="auth-landing-problem">
-            <h2>Why schools need this</h2>
+            <h2>Schools run on chaos. StudyFlow fixes that.</h2>
             <div className="auth-landing-problem-grid">
               {PROBLEM_CARDS.map((card) => (
                 <div key={card.title} className="auth-landing-problem-card">
@@ -421,6 +434,32 @@ function LandingPanel({ onSignIn, onGetStarted }) {
                   <strong>{card.title}</strong>
                   <span>{card.line}</span>
                 </div>
+              ))}
+            </div>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="auth-landing-modules">
+            <div className="auth-landing-section-header">
+              <span className="auth-landing-eyebrow">One platform, many jobs</span>
+              <h2>Everything your school needs to run</h2>
+              <p>
+                Six connected modules that replace the patchwork of apps, notebooks, and phone calls
+                schools use today.
+              </p>
+            </div>
+            <div className="auth-landing-module-grid">
+              {PLATFORM_MODULES.map((module, index) => (
+                <article
+                  key={module.title}
+                  className="auth-landing-module-card"
+                  style={{ "--delay": index }}
+                >
+                  <span className="auth-landing-module-icon" aria-hidden="true">{module.icon}</span>
+                  <h3>{module.title}</h3>
+                  <p>{module.description}</p>
+                </article>
               ))}
             </div>
           </div>
@@ -445,7 +484,7 @@ function LandingPanel({ onSignIn, onGetStarted }) {
 
         <ScrollReveal>
           <div className="auth-landing-compare-section">
-            <h2>From chaos to clarity</h2>
+            <h2>From scattered tools to one system</h2>
             <BeforeAfterTable />
           </div>
         </ScrollReveal>
@@ -453,35 +492,19 @@ function LandingPanel({ onSignIn, onGetStarted }) {
         <ScrollReveal>
           <div className="auth-landing-preview">
             <div className="auth-landing-preview-copy">
-              <h2>One dashboard. Every signal.</h2>
+              <h2>One command center. Every operation.</h2>
               <p>
-                See tasks, submissions, fee balances, and intervention alerts in a single view —
-                instead of switching between notebooks, bank apps, and WhatsApp groups.
+                Tasks, fees, progress, collaboration, community chats, and oversight dashboards —
+                all feeding the same real-time picture so nobody is guessing.
               </p>
               <ul>
-                <li>Clear next actions for every role</li>
-                <li>Deadline risk before things slip</li>
-                <li>Payment status and receipts at a glance</li>
+                <li>Assignments, grading, and progress tracking</li>
+                <li>Fee plans, invoices, and Paystack payments</li>
+                <li>Meetings, action items, and school-wide chat</li>
+                <li>Live reports for schools, states, and ministries</li>
               </ul>
             </div>
             <ProductMockup />
-          </div>
-        </ScrollReveal>
-
-        <ScrollReveal>
-          <div className="auth-landing-solution">
-            <h2>What StudyFlow does differently</h2>
-            <div className="auth-landing-features">
-              {LANDING_FEATURES.map((feature) => (
-                <article key={feature.title} className="auth-landing-feature">
-                  <span className="auth-landing-feature-icon" aria-hidden="true">
-                    {feature.icon}
-                  </span>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.description}</p>
-                </article>
-              ))}
-            </div>
           </div>
         </ScrollReveal>
 
@@ -513,7 +536,7 @@ function LandingPanel({ onSignIn, onGetStarted }) {
 
         <ScrollReveal>
           <div className="auth-landing-testimonials">
-            <h2>What people are saying</h2>
+            <h2>Trusted by schools, parents, and ministries</h2>
             <div className="auth-landing-testimonial-grid">
               {TESTIMONIALS.map((t) => (
                 <TestimonialCard key={t.name} quote={t.quote} name={t.name} role={t.role} />
@@ -524,17 +547,17 @@ function LandingPanel({ onSignIn, onGetStarted }) {
 
         <ScrollReveal>
           <div className="auth-landing-final">
-            <h2>Start with the role that matches your job.</h2>
+            <h2>Stop managing school with scattered tools.</h2>
             <p>
-              Students, parents, schools, state ministries, and federal coordinators each get a
-              workspace tuned to the outcomes they are responsible for.
+              Join students, parents, schools, and government teams using StudyFlow to run
+              education operations from one connected platform.
             </p>
             <div className="auth-landing-final-actions">
               <button type="button" className="auth-landing-cta auth-landing-cta-large" onClick={onGetStarted}>
-                Create your free account
+                Get started free
               </button>
               <button type="button" className="auth-landing-secondary" onClick={onSignIn}>
-                Sign in to an existing account
+                Sign in to my account
               </button>
             </div>
           </div>

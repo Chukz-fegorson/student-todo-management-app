@@ -208,6 +208,8 @@ Academics, fees, parents and governance analytics in one system, built for Niger
    - Existing API contract unchanged; shared `services/` and `mappers/` layers can be introduced in a future refactor
 3. ✅ **Paystack integration** — online checkout (`/fees/invoices/:id/checkout`), reconcile and webhook endpoints as an **additional** payment option; the existing manual payment confirmation flow stays
 4. **Backend API tests and schema migrations**
+   - ✅ API integration tests for auth, fees, tasks, parent linking and admin routes
+   - Schema migrations framework (next)
 5. **Pilot preparation** — hardening, responsive/PWA pass, documentation
 
 ---

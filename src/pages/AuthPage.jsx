@@ -582,6 +582,7 @@ export default function AuthPage({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [schools, setSchools] = useState([]);
   const [loadingSchools, setLoadingSchools] = useState(false);
+  const [showAuth, setShowAuth] = useState(false);
   const authCardRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -854,6 +855,7 @@ export default function AuthPage({ onLogin }) {
     setTab("login");
     setError("");
     setInfo("");
+    setShowAuth(true);
     scrollToCard();
   }
 
@@ -861,13 +863,30 @@ export default function AuthPage({ onLogin }) {
     setTab("register");
     setError("");
     setInfo("");
+    setShowAuth(true);
     scrollToCard();
   }
 
+  function handleCloseAuth() {
+    setShowAuth(false);
+    setError("");
+    setInfo("");
+  }
+
   return (
-    <div className="auth-page">
+    <div className={`auth-page ${showAuth ? "auth-page--with-form" : "auth-page--landing-only"}`}>
       <LandingPanel onSignIn={handleSignIn} onGetStarted={handleGetStarted} />
+      {showAuth && (
       <div ref={authCardRef} className="auth-card">
+        <button
+          type="button"
+          className="auth-card-close"
+          onClick={handleCloseAuth}
+          aria-label="Close sign in"
+        >
+          ← Back
+        </button>
+        <div className="auth-logo">StudyFlow</div>
         <div className="auth-logo">StudyFlow</div>
         <div className="auth-kicker">{activeMode.eyebrow}</div>
         <div className="auth-tagline">{activeMode.description}</div>
@@ -1364,6 +1383,7 @@ export default function AuthPage({ onLogin }) {
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

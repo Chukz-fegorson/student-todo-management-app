@@ -76,12 +76,88 @@ const LANDING_FEATURES = [
   },
 ];
 
+const PROBLEM_CARDS = [
+  {
+    icon: "📓",
+    title: "Assignments disappear",
+    line: "Tasks live in notebooks, chats, and memory — so deadlines get missed.",
+  },
+  {
+    icon: "💸",
+    title: "Fees are hard to track",
+    line: "Schools chase payments manually and parents rarely see what they owe.",
+  },
+  {
+    icon: "⏳",
+    title: "Parents are last to know",
+    line: "By the time a parent hears about a problem, it is already on a report card.",
+  },
+  {
+    icon: "🚨",
+    title: "Intervention is too late",
+    line: "States and ministries only see risk after schools have already failed.",
+  },
+];
+
+const HOW_IT_WORKS = [
+  {
+    step: "1",
+    icon: "📤",
+    title: "Teacher assigns work",
+    description: "Create tasks, set deadlines, and attach materials in seconds.",
+  },
+  {
+    step: "2",
+    icon: "✅",
+    title: "Student submits",
+    description: "Students see exactly what is due next and hand it in from any device.",
+  },
+  {
+    step: "3",
+    icon: "🔔",
+    title: "Everyone stays informed",
+    description: "Parents, schools, and ministries get clear signals — not noise.",
+  },
+];
+
+const BEFORE_AFTER = [
+  { before: "WhatsApp groups full of lost homework photos", after: "One task list per student with deadlines" },
+  { before: "Paper fee receipts and unclear balances", after: "Invoices, payments, and receipts in one place" },
+  { before: "Parents hear about problems at term end", after: "Early alerts while the child can still catch up" },
+  { before: "Reports compiled manually for ministries", after: "Live dashboards across schools and LGAs" },
+];
+
 const ROLE_TEASERS = [
-  { role: "student", label: "Students", line: "Know the next task and deadline before it becomes a problem." },
-  { role: "parent", label: "Parents", line: "Catch slippage early and support without guessing." },
-  { role: "school", label: "Schools", line: "Run academics and revenue from one cleaner surface." },
-  { role: "state", label: "State Ministries", line: "Find intervention needs before weak schools spread failure." },
-  { role: "federal", label: "Federal", line: "Compare state signals and coordinate national action." },
+  { role: "student", icon: "🎓", label: "Students", line: "Know the next task and deadline before it becomes a problem." },
+  { role: "parent", icon: "👨‍👩‍👧", label: "Parents", line: "Catch slippage early and support without guessing." },
+  { role: "school", icon: "🏫", label: "Schools", line: "Run academics and revenue from one cleaner surface." },
+  { role: "state", icon: "🏛️", label: "State Ministries", line: "Find intervention needs before weak schools spread failure." },
+  { role: "federal", icon: "🇳🇬", label: "Federal", line: "Compare state signals and coordinate national action." },
+];
+
+const TESTIMONIALS = [
+  {
+    quote: "I used to forget assignments. Now I open StudyFlow and see exactly what to do next.",
+    name: "Ada, SS2 student",
+    role: "student",
+  },
+  {
+    quote: "I saw my son was falling behind in math two weeks before the test. We fixed it early.",
+    name: "Mrs. Okafor",
+    role: "parent",
+  },
+  {
+    quote: "Fee collection used to take weeks. Parents pay online and the receipt is instant.",
+    name: "Principal Bello",
+    role: "school",
+  },
+];
+
+const STATS = [
+  { value: "7,800+", label: "demo accounts seeded" },
+  { value: "37", label: "Nigerian states covered" },
+  { value: "5", label: "role-based workspaces" },
+  { value: "24/7", label: "visibility for parents" },
 ];
 
 const ROLE_GUIDES = {
@@ -205,6 +281,91 @@ function ParticleField() {
   );
 }
 
+function ProductMockup() {
+  return (
+    <div className="auth-landing-mockup" aria-hidden="true">
+      <div className="auth-landing-mockup-window">
+        <div className="auth-landing-mockup-header">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="auth-landing-mockup-body">
+          <div className="auth-landing-mockup-sidebar">
+            <div className="mockup-block active" />
+            <div className="mockup-block" />
+            <div className="mockup-block" />
+            <div className="mockup-block" />
+          </div>
+          <div className="auth-landing-mockup-content">
+            <div className="mockup-row">
+              <div className="mockup-card" />
+              <div className="mockup-card" />
+              <div className="mockup-card" />
+            </div>
+            <div className="mockup-row">
+              <div className="mockup-list">
+                <div className="mockup-list-item" />
+                <div className="mockup-list-item" />
+                <div className="mockup-list-item" />
+              </div>
+              <div className="mockup-chart">
+                <svg viewBox="0 0 120 80" className="mockup-chart-svg">
+                  <polyline
+                    fill="none"
+                    stroke="url(#grad1)"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points="0,65 24,50 48,58 72,32 96,24 120,10"
+                    className="mockup-chart-line"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BeforeAfterTable() {
+  return (
+    <div className="auth-landing-compare">
+      <div className="auth-landing-compare-col auth-landing-compare-before">
+        <h3>Before StudyFlow</h3>
+        {BEFORE_AFTER.map((item) => (
+          <div key={item.before} className="auth-landing-compare-item">
+            <span className="auth-landing-compare-x">×</span>
+            <span>{item.before}</span>
+          </div>
+        ))}
+      </div>
+      <div className="auth-landing-compare-col auth-landing-compare-after">
+        <h3>With StudyFlow</h3>
+        {BEFORE_AFTER.map((item) => (
+          <div key={item.after} className="auth-landing-compare-item">
+            <span className="auth-landing-compare-check">✓</span>
+            <span>{item.after}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TestimonialCard({ quote, name, role }) {
+  const avatar = role === "student" ? "🎓" : role === "parent" ? "👨‍👩‍👧" : "🏫";
+  return (
+    <blockquote className="auth-landing-testimonial">
+      <div className="auth-landing-testimonial-avatar">{avatar}</div>
+      <p>“{quote}”</p>
+      <footer>— {name}</footer>
+    </blockquote>
+  );
+}
+
 function ScrollReveal({ children, className = "" }) {
   return <div className={`reveal ${className}`.trim()}>{children}</div>;
 }
@@ -254,23 +415,56 @@ function LandingPanel({ onSignIn, onGetStarted }) {
           <div className="auth-landing-problem">
             <h2>Why schools need this</h2>
             <div className="auth-landing-problem-grid">
-              <div>
-                <strong>Assignments disappear</strong>
-                <span>Students miss deadlines because tasks live in notebooks, chats, and memory.</span>
-              </div>
-              <div>
-                <strong>Fees are hard to track</strong>
-                <span>Schools chase payments manually and parents rarely see what they owe.</span>
-              </div>
-              <div>
-                <strong>Parents are last to know</strong>
-                <span>By the time a parent hears about a problem, it is already reflected on a report card.</span>
-              </div>
-              <div>
-                <strong>Intervention is too late</strong>
-                <span>States and ministries only see risk after schools have already failed.</span>
-              </div>
+              {PROBLEM_CARDS.map((card) => (
+                <div key={card.title} className="auth-landing-problem-card">
+                  <span className="auth-landing-problem-icon" aria-hidden="true">{card.icon}</span>
+                  <strong>{card.title}</strong>
+                  <span>{card.line}</span>
+                </div>
+              ))}
             </div>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="auth-landing-how">
+            <h2>How StudyFlow works</h2>
+            <div className="auth-landing-how-steps">
+              {HOW_IT_WORKS.map((item, index) => (
+                <div key={item.step} className="auth-landing-how-step">
+                  <div className="auth-landing-how-step-number">{item.step}</div>
+                  <span className="auth-landing-how-step-icon" aria-hidden="true">{item.icon}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                  {index < HOW_IT_WORKS.length - 1 && <div className="auth-landing-how-connector" aria-hidden="true" />}
+                </div>
+              ))}
+            </div>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="auth-landing-compare-section">
+            <h2>From chaos to clarity</h2>
+            <BeforeAfterTable />
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="auth-landing-preview">
+            <div className="auth-landing-preview-copy">
+              <h2>One dashboard. Every signal.</h2>
+              <p>
+                See tasks, submissions, fee balances, and intervention alerts in a single view —
+                instead of switching between notebooks, bank apps, and WhatsApp groups.
+              </p>
+              <ul>
+                <li>Clear next actions for every role</li>
+                <li>Deadline risk before things slip</li>
+                <li>Payment status and receipts at a glance</li>
+              </ul>
+            </div>
+            <ProductMockup />
           </div>
         </ScrollReveal>
 
@@ -292,14 +486,37 @@ function LandingPanel({ onSignIn, onGetStarted }) {
         </ScrollReveal>
 
         <ScrollReveal>
+          <div className="auth-landing-stats">
+            {STATS.map((stat) => (
+              <div key={stat.label} className="auth-landing-stat">
+                <strong>{stat.value}</strong>
+                <span>{stat.label}</span>
+              </div>
+            ))}
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
           <div className="auth-landing-roles">
             <h2>Built for every role in the system</h2>
             <div className="auth-landing-role-grid">
               {ROLE_TEASERS.map((entry) => (
                 <div key={entry.role} className="auth-landing-role-card">
+                  <span className="auth-landing-role-icon" aria-hidden="true">{entry.icon}</span>
                   <strong>{entry.label}</strong>
                   <span>{entry.line}</span>
                 </div>
+              ))}
+            </div>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal>
+          <div className="auth-landing-testimonials">
+            <h2>What people are saying</h2>
+            <div className="auth-landing-testimonial-grid">
+              {TESTIMONIALS.map((t) => (
+                <TestimonialCard key={t.name} quote={t.quote} name={t.name} role={t.role} />
               ))}
             </div>
           </div>

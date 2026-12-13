@@ -37,7 +37,8 @@ StudyFlow is a role-based education operations platform for Nigerian schools. It
 
 ### What is missing or incomplete
 
-- Real Paystack checkout, webhooks and reconciliation
+- Modular backend architecture (`server/index.js` is a monolith)
+- Real Paystack checkout, webhooks and reconciliation (additional option; manual confirmation stays)
 - AI routes (`/ai/*`)
 - Marketplace wallet
 - Backend API tests
@@ -109,12 +110,13 @@ Academics, fees, parents and governance analytics in one system, built for Niger
 - Hide/mark "coming soon": marketplace, community, wallet, advanced AI
 
 **Engineering:**
-1. Implement missing Paystack routes and webhooks
-2. Add backend API tests for auth, fees, tasks, parent linking, admin routes
-3. Replace create-on-boot schema with migrations
-4. Admin platform (see `ADMIN_PAGE_PLAN.md`)
-5. Rate limiting, helmet, input validation, audit logging for money actions
-6. Responsive UI and PWA manifest
+1. Backend Phase 1: modularize `server/index.js` into domain route modules (auth, tasks, courses, meetings, fees, marketplace, notifications, analytics) with shared services/mappers; keep existing API contract unchanged
+2. Production hardening: disable `AUTH_DEBUG_RESET`, password policy, rate limiting on mutations, bank-PII encryption decision, input validation layer
+3. Backend API tests for auth, fees, tasks, parent linking, admin routes
+4. Replace create-on-boot schema with migrations
+5. ✅ Admin platform (see `ADMIN_PAGE_PLAN.md`)
+6. Paystack integration: online checkout and webhooks as an **additional** payment option alongside existing manual confirmation
+7. Responsive UI and PWA manifest
 
 **Infrastructure:**
 - Frontend: static hosting (Cloudflare Pages, Netlify, Vercel)
@@ -201,9 +203,12 @@ Academics, fees, parents and governance analytics in one system, built for Niger
 
 1. ✅ **Admin platform** (`docs/ADMIN_PAGE_PLAN.md`)
    - Phase 1 and Phase 2 complete: role, signup keys, user/school management, audit log, CSV export
-2. **Paystack integration** — checkout, webhooks, reconciliation
-3. **Backend API tests and schema migrations**
-4. **Pilot preparation** — hardening, responsive/PWA pass, documentation
+2. **Backend Phase 1: modularize the monolith**
+   - Split `server/index.js` into domain route modules (auth, tasks, courses, meetings, fees, marketplace, notifications, analytics)
+   - Introduce shared `services/` and `mappers/` layers; keep the existing API contract unchanged
+3. **Paystack integration** — online checkout and webhooks as an **additional** payment option; the existing manual payment confirmation flow stays
+4. **Backend API tests and schema migrations**
+5. **Pilot preparation** — hardening, responsive/PWA pass, documentation
 
 ---
 

@@ -29,6 +29,7 @@ const {
   sendPushToUsers,
 } = require("./pushNotifications");
 const { startScheduledJobs } = require("./scheduledJobs");
+const { sendNotificationEmail } = require("./email");
 
 // This file is the main StudyFlow API server.
 // Think of it as the "school principal" that coordinates auth, tasks,
@@ -1315,7 +1316,7 @@ async function createNotifications(userIds, payload = {}) {
   }
 }
 
-function safeNotify(userIds, payload) {
+async function safeNotify(userIds, payload) {
   const notificationPromise = createNotifications(userIds, payload).catch((error) => {
     console.error("Failed to create notifications:", error?.message || error);
   });
@@ -1334,7 +1335,29 @@ function safeNotify(userIds, payload) {
     console.error("Failed to send push notifications:", error?.message || error);
   });
 
-  return Promise.all([notificationPromise, pushPromise]).then(() => undefined);
+  // Fire-and-forget email delivery for users with email addresses.
+  const emailPromise = (async () => {
+    if (!Array.isArray(userIds) || !userIds.length) return;
+    const ids = userIds.filter((id) => typeof id === "string" && id.length > 0);
+    if (!ids.length) return;
+    try {
+      const result = await pool.query(
+        "SELECT id, email FROM sf_users WHERE id = ANY($1) AND email IS NOT NULL AND email <> ''",
+        [ids]
+      );
+      await Promise.all(
+        result.rows.map((user) =>
+          sendNotificationEmail({ to: user.email, payload }).catch((error) => {
+            console.error(`Failed to send email to ${user.email}:`, error?.message || error);
+          })
+        )
+      );
+    } catch (error) {
+      console.error("Failed to send notification emails:", error?.message || error);
+    }
+  })();
+
+  return Promise.all([notificationPromise, pushPromise, emailPromise]).then(() => undefined);
 }
 
 async function findUserById(userId) {

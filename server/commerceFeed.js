@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { createIndexIfColumnsExist } = require("./schemaUtils");
 const { generateFeeReceipt } = require("./receiptPdf");
+const { formatFeeReminder, sendSms } = require("./sms");
 
 // This file handles StudyFlow commerce + community side:
 // fees, marketplace, credibility, orders, and feed posts.
@@ -3103,6 +3104,171 @@ function registerCommerceFeedRoutes({
       recentPayments: [],
     };
   }
+
+  app.post(
+    "/fees/invoices/:id/send-sms-reminder",
+    auth,
+    requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const invoiceId = normalizeText(req.params.id);
+      const result = await pool.query(
+        `
+          SELECT
+            i.id,
+            i.title,
+            i.amount_kobo,
+            i.due_at,
+            i.status,
+            i.student_id,
+            i.school_id,
+            student.name AS student_name,
+            student.phone AS student_phone,
+            school.name AS school_name
+          FROM sf_fee_invoices i
+          JOIN sf_users student ON student.id = i.student_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE i.id = $1
+          LIMIT 1
+        `,
+        [invoiceId]
+      );
+      const invoice = result.rows[0];
+      if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+
+      const school = { id: invoice.school_id, state_name: invoice.school_state_name };
+      if (!actorCanAccessSchool(req.user, school)) {
+        return res.status(403).json({ error: "Invoice is outside your scope" });
+      }
+
+      // Find linked parents.
+      const parentsResult = await pool.query(
+        `
+          SELECT u.id, u.name, u.phone
+          FROM sf_parent_student_links link
+          JOIN sf_users u ON u.id = link.parent_user_id
+          WHERE link.student_user_id = $1
+        `,
+        [invoice.student_id]
+      );
+
+      const recipients = [];
+      for (const parent of parentsResult.rows) {
+        if (parent.phone) recipients.push({ userId: parent.id, phone: parent.phone, name: parent.name });
+      }
+      if (invoice.student_phone) {
+        recipients.push({ userId: invoice.student_id, phone: invoice.student_phone, name: invoice.student_name });
+      }
+
+      if (!recipients.length) {
+        return res.status(400).json({ error: "No phone number found for the student or linked parents" });
+      }
+
+      const message = formatFeeReminder({
+        studentName: invoice.student_name,
+        invoiceTitle: invoice.title,
+        amountNaira: Number(invoice.amount_kobo || 0) / 100,
+        dueDate: invoice.due_at
+          ? new Date(invoice.due_at).toLocaleDateString("en-NG", { dateStyle: "medium" })
+          : "soon",
+        schoolName: invoice.school_name,
+      });
+
+      const sent = [];
+      const failed = [];
+      for (const recipient of recipients) {
+        try {
+          const outcome = await sendSms({ to: recipient.phone, message });
+          sent.push({ userId: recipient.userId, phone: recipient.phone, outcome });
+        } catch (err) {
+          failed.push({ userId: recipient.userId, phone: recipient.phone, error: err.message });
+        }
+      }
+
+      return res.json({ ok: true, sent, failed, message });
+    })
+  );
+
+  app.post(
+    "/fees/defaulters/send-sms-reminders",
+    auth,
+    requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const actor = req.user;
+      const params = [];
+      const clauses = ["i.status IN ('Unpaid', 'PendingConfirmation')"];
+
+      if (actor.role === ROLE.SCHOOL) {
+        if (!actor.school_id) return res.json({ sent: 0, failed: 0, invoices: 0 });
+        params.push(actor.school_id);
+        clauses.push(`i.school_id = $${params.length}`);
+      } else if (actor.role === ROLE.STATE) {
+        if (!actor.state_name) return res.json({ sent: 0, failed: 0, invoices: 0 });
+        params.push(actor.state_name.toLowerCase());
+        clauses.push(`LOWER(school.state_name) = $${params.length}`);
+      }
+
+      const invoiceResult = await pool.query(
+        `
+          SELECT
+            i.id,
+            i.title,
+            i.amount_kobo,
+            i.due_at,
+            i.student_id,
+            student.name AS student_name,
+            student.phone AS student_phone,
+            school.name AS school_name
+          FROM sf_fee_invoices i
+          JOIN sf_users student ON student.id = i.student_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE ${clauses.join(" AND ")}
+          ORDER BY i.due_at ASC NULLS LAST
+          LIMIT 200
+        `,
+        params
+      );
+
+      let sentCount = 0;
+      let failedCount = 0;
+
+      for (const invoice of invoiceResult.rows) {
+        const parentsResult = await pool.query(
+          `
+            SELECT u.id, u.phone
+            FROM sf_parent_student_links link
+            JOIN sf_users u ON u.id = link.parent_user_id
+            WHERE link.student_user_id = $1 AND u.phone IS NOT NULL AND u.phone <> ''
+          `,
+          [invoice.student_id]
+        );
+
+        const phones = parentsResult.rows.map((p) => p.phone);
+        if (invoice.student_phone) phones.push(invoice.student_phone);
+        if (!phones.length) continue;
+
+        const message = formatFeeReminder({
+          studentName: invoice.student_name,
+          invoiceTitle: invoice.title,
+          amountNaira: Number(invoice.amount_kobo || 0) / 100,
+          dueDate: invoice.due_at
+            ? new Date(invoice.due_at).toLocaleDateString("en-NG", { dateStyle: "medium" })
+            : "soon",
+          schoolName: invoice.school_name,
+        });
+
+        for (const phone of phones) {
+          try {
+            await sendSms({ to: phone, message });
+            sentCount += 1;
+          } catch {
+            failedCount += 1;
+          }
+        }
+      }
+
+      return res.json({ ok: true, sent: sentCount, failed: failedCount, invoices: invoiceResult.rows.length });
+    })
+  );
 
   app.get(
     "/fees/payments",

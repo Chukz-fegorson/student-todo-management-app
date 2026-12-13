@@ -7,6 +7,7 @@
  */
 
 const cron = require("node-cron");
+const { formatFeeReminder, sendSms } = require("./sms");
 
 function koboToNaira(kobo) {
   return Number(kobo || 0) / 100;
@@ -90,6 +91,31 @@ async function sendFeeDueReminders({ pool, safeNotify, nowIso }) {
     }
   }
 
+  // Batch-load parent and student phones for SMS reminders.
+  const studentIds = Array.from(byStudent.keys());
+  const phoneMap = new Map();
+  if (studentIds.length) {
+    const phoneResult = await pool.query(
+      `
+        SELECT
+          link.student_user_id AS student_id,
+          ARRAY_AGG(DISTINCT parent.phone) FILTER (WHERE parent.phone IS NOT NULL AND parent.phone <> '') AS parent_phones,
+          MAX(student.phone) AS student_phone
+        FROM sf_parent_student_links link
+        JOIN sf_users parent ON parent.id = link.parent_user_id
+        JOIN sf_users student ON student.id = link.student_user_id
+        WHERE link.student_user_id = ANY($1)
+        GROUP BY link.student_user_id
+      `,
+      [studentIds]
+    );
+    for (const row of phoneResult.rows) {
+      const phones = [...(row.parent_phones || [])];
+      if (row.student_phone) phones.push(row.student_phone);
+      phoneMap.set(row.student_id, phones);
+    }
+  }
+
   let reminded = 0;
   for (const [studentId, invoices] of byStudent.entries()) {
     const first = invoices[0];
@@ -112,6 +138,25 @@ async function sendFeeDueReminders({ pool, safeNotify, nowIso }) {
       entityType: "fees",
       entityId: first.id,
     });
+
+    // Also send SMS to linked parents/student if a provider is configured.
+    const phones = phoneMap.get(studentId) || [];
+    if (phones.length) {
+      const message = formatFeeReminder({
+        studentName: first.student_name,
+        invoiceTitle: invoices.length === 1 ? first.title : "school fees",
+        amountNaira: koboToNaira(totalKobo),
+        dueDate: formatDueDate(first.due_at),
+        schoolName: first.school_name,
+      });
+      for (const phone of phones) {
+        try {
+          await sendSms({ to: phone, message });
+        } catch (err) {
+          console.warn(`[scheduler] SMS reminder failed for ${phone}:`, err.message);
+        }
+      }
+    }
 
     reminded += invoices.length;
   }

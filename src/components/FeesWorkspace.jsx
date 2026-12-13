@@ -453,6 +453,8 @@ export default function FeesWorkspace({ user, navRoute }) {
     removeReceiptMedia,
     schoolReceiptNotes,
     selectedPlanIds,
+    sendDefaulterSmsReminders,
+    sendInvoiceSmsReminder,
     selectedPlanTotalNaira,
     selectedPlans,
     setInvoiceForm,
@@ -825,6 +827,27 @@ export default function FeesWorkspace({ user, navRoute }) {
                   N{amountNairaFromInvoice(invoice).toLocaleString()}
                 </div>
               </div>
+              {canManageFees && invoice.status !== "Paid" && invoice.status !== "Cancelled" && (
+                <div style={{ marginBottom: "0.5rem" }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        const result = await sendInvoiceSmsReminder(invoice.id);
+                        const sent = result?.sent?.length || 0;
+                        const failed = result?.failed?.length || 0;
+                        window.alert(`SMS reminder sent to ${sent} recipient(s). Failed: ${failed}.`);
+                      } catch (err) {
+                        window.alert(err.message || "Failed to send SMS reminder.");
+                      }
+                    }}
+                  >
+                    Send SMS reminder
+                  </button>
+                </div>
+              )}
               {!!getInvoiceItems(invoice).length && (
                 <div className="fees-invoice-items">
                   {getInvoiceItems(invoice).map((item) => (
@@ -1125,6 +1148,22 @@ export default function FeesWorkspace({ user, navRoute }) {
             onClick={loadDefaulters}
           >
             Refresh defaulters
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            style={{ marginBottom: "0.75rem", marginLeft: "0.5rem" }}
+            disabled={busy}
+            onClick={async () => {
+              try {
+                const result = await sendDefaulterSmsReminders();
+                window.alert(`SMS reminders sent: ${result.sent || 0}. Failed: ${result.failed || 0}.`);
+              } catch (err) {
+                window.alert(err.message || "Failed to send SMS reminders.");
+              }
+            }}
+          >
+            Send SMS reminders
           </button>
           <div className="calendar-list">
             {defaulters.map((defaulter) => (

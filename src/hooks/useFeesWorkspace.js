@@ -147,6 +147,19 @@ export function useFeesWorkspace({ user, navRoute }) {
     [canManageFees]
   );
 
+  const sendInvoiceSmsReminder = useCallback(
+    async (invoiceId) => {
+      if (!canManageFees || !invoiceId) return { sent: [], failed: [] };
+      return await apiPost(`/fees/invoices/${invoiceId}/send-sms-reminder`, {});
+    },
+    [canManageFees]
+  );
+
+  const sendDefaulterSmsReminders = useCallback(async () => {
+    if (!canManageFees) return { sent: 0, failed: 0, invoices: 0 };
+    return await apiPost("/fees/defaulters/send-sms-reminders", {});
+  }, [canManageFees]);
+
   useEffect(() => {
     loadRevenueSummary();
   }, [loadRevenueSummary]);
@@ -815,6 +828,8 @@ export function useFeesWorkspace({ user, navRoute }) {
     removeReceiptMedia,
     schoolReceiptNotes,
     selectedPlanIds,
+    sendDefaulterSmsReminders,
+    sendInvoiceSmsReminder,
     selectedPlanTotalNaira,
     selectedPlans,
     setInvoiceForm,

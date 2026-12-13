@@ -635,6 +635,12 @@ export default function AuthPage({ onLogin }) {
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
   useEffect(() => {
+    if (showAuth && authCardRef.current) {
+      authCardRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [showAuth]);
+
+  useEffect(() => {
     // Load school list only when register tab is open.
     let active = true;
 

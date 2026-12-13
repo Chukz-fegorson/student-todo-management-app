@@ -4,7 +4,7 @@ import { sendFeeDueReminders } from "../server/scheduledJobs.js";
 
 function createMockPool(rows = []) {
   return {
-    query: async (sql, params) => {
+    query: async (sql) => {
       if (sql.includes("FROM sf_fee_invoices")) {
         return { rows };
       }

@@ -1070,6 +1070,25 @@ async function bootstrapCommerceFeedSchema(pool) {
     END
     $$;
   `);
+
+  await pool.query(`
+    ALTER TABLE sf_fee_payments
+      ADD COLUMN IF NOT EXISTS payment_provider TEXT,
+      ADD COLUMN IF NOT EXISTS provider_reference TEXT,
+      ADD COLUMN IF NOT EXISTS checkout_url TEXT,
+      ADD COLUMN IF NOT EXISTS access_code TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE sf_fee_payments
+      DROP CONSTRAINT IF EXISTS sf_fee_payments_status_check
+  `);
+  await pool.query(`
+    ALTER TABLE sf_fee_payments
+      ADD CONSTRAINT sf_fee_payments_status_check
+      CHECK (status IN ('PendingConfirmation', 'Confirmed', 'Rejected', 'CheckoutPending'))
+  `);
+
   await pool.query(`
     ALTER TABLE sf_market_orders
       ADD COLUMN IF NOT EXISTS payment_mode TEXT NOT NULL DEFAULT 'cash',
@@ -1170,6 +1189,7 @@ function registerCommerceFeedRoutes({
   ROLE,
   notifyUsers = null,
   auditEvent = null,
+  paymentRail = null,
 }) {
   const safeNotify =
     typeof notifyUsers === "function"
@@ -1214,6 +1234,175 @@ function registerCommerceFeedRoutes({
         console.error("Commerce inbox message error:", error?.message || error);
       });
   };
+
+  const onlineCheckoutReady =
+    paymentRail && typeof paymentRail.isReady === "function" && paymentRail.isReady();
+
+  function mapPaymentRow(row, actor) {
+    const isStudent = actor && actor.role === ROLE.STUDENT;
+    const status = row.status || "PendingConfirmation";
+    return {
+      id: row.id,
+      invoiceId: row.invoice_id,
+      invoiceTitle: row.invoice_title || "",
+      studentId: row.student_id,
+      studentName: row.student_name || "",
+      schoolId: row.school_id,
+      schoolName: row.school_name || "",
+      amountKobo: Number(row.amount_kobo) || 0,
+      amountNaira: koboToNaira(row.amount_kobo),
+      status,
+      paymentMethod: row.payment_method || "transfer",
+      paymentProvider: row.payment_provider || null,
+      providerReference: row.provider_reference || "",
+      checkoutUrl: row.checkout_url || "",
+      checkoutAccessCode: row.access_code || "",
+      transactionReference: row.transaction_reference || "",
+      notes: row.notes || "",
+      paidForLabel: row.paid_for_label || row.invoice_title || "",
+      receiptMedia: normalizeMediaItems(
+        safeJsonParse(row.receipt_media, []),
+        12
+      ),
+      schoolReceiptNo: row.school_receipt_no || "",
+      schoolReceiptNote: row.school_receipt_note || "",
+      schoolReceiptIssuedAt: row.school_receipt_issued_at || null,
+      confirmationCode:
+        isStudent && status === "PendingConfirmation"
+          ? row.confirmation_code
+          : null,
+      studentMarkedAt: row.student_marked_at,
+      confirmedAt: row.confirmed_at,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  async function confirmFeePaymentOnline(paymentRow, invoiceRow, options = {}) {
+    const {
+      actorUserId,
+      actorRole,
+      via = "webhook",
+      schoolReceiptNote = "",
+    } = options;
+
+    const receiptNo = `SF-REC-${new Date()
+      .toISOString()
+      .slice(0, 10)
+      .replace(/-/g, "")}-${makeCode(6)}`;
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `
+          UPDATE sf_fee_payments
+          SET
+            status = 'Confirmed',
+            receiver_user_id = $1,
+            confirmed_at = $2,
+            school_receipt_no = $3,
+            school_receipt_note = $4,
+            school_receipt_issued_at = $5,
+            updated_at = $6
+          WHERE id = $7
+        `,
+        [
+          invoiceRow.issued_by_user_id || null,
+          nowIso(),
+          receiptNo,
+          schoolReceiptNote,
+          nowIso(),
+          nowIso(),
+          paymentRow.id,
+        ]
+      );
+
+      await client.query(
+        `
+          UPDATE sf_fee_invoices
+          SET
+            status = 'Paid',
+            paid_at = $1,
+            updated_at = $2
+          WHERE id = $3
+        `,
+        [nowIso(), nowIso(), paymentRow.invoice_id]
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const invoice = await fetchInvoiceById(pool, paymentRow.invoice_id);
+
+    const schoolUserIds = invoiceRow.school_id
+      ? await fetchSchoolScopeUserIds(pool, invoiceRow.school_id, actorUserId)
+      : [];
+
+    const recipients = Array.from(
+      new Set(
+        [
+          paymentRow.payer_user_id,
+          invoiceRow.issued_by_user_id,
+          ...schoolUserIds,
+        ].filter(Boolean)
+      )
+    );
+
+    safeNotify(recipients, {
+      actorUserId: actorUserId || paymentRow.payer_user_id,
+      type: "fee_payment_confirmed",
+      title: "School fee payment confirmed",
+      body: `Your online payment was confirmed. Receipt No: ${receiptNo}.`,
+      entityType: "fee_payment",
+      entityId: paymentRow.id,
+    });
+
+    safeAudit({
+      actorUserId: actorUserId || paymentRow.payer_user_id,
+      actorRole: actorRole || "system",
+      eventType: "fees.payment_confirmed",
+      status: "success",
+      entityType: "fee_payment",
+      entityId: paymentRow.id,
+      summary: `Online fee payment confirmed via ${via}.`,
+      requestMethod: "POST",
+      requestPath: `/fees/payment-provider/${via}`,
+      requestIp: "",
+      metadata: {
+        invoiceId: paymentRow.invoice_id,
+        receiptNo,
+        provider: paymentRow.payment_provider,
+        providerReference: paymentRow.provider_reference,
+        via,
+      },
+    });
+
+    return {
+      invoice: mapInvoiceRow(invoice),
+      receipt: {
+        receiptNo,
+        issuedAt: nowIso(),
+        note: schoolReceiptNote || "",
+      },
+    };
+  }
+
+  app.get(
+    "/fees/payment-provider/status",
+    auth,
+    requireRole([ROLE.STUDENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const status = paymentRail?.getStatus
+        ? paymentRail.getStatus()
+        : { available: false, provider: null, mode: null };
+      return res.json(status);
+    })
+  );
 
   app.get(
     "/fees/plans",
@@ -1352,7 +1541,7 @@ function registerCommerceFeedRoutes({
       } else if (actor.role === ROLE.STATE) {
         if (!actor.state_name) return res.json([]);
         params.push(actor.state_name.toLowerCase());
-        clauses.push(`LOWER(school.state_name) = $${params.length}`);
+        clauses.push(`LOWER(s.state_name) = $${params.length}`);
       }
 
       const studentId = normalizeOptionalText(req.query.studentId);
@@ -1847,6 +2036,13 @@ function registerCommerceFeedRoutes({
       )
         ? paymentMethodInput
         : "transfer";
+
+      if (paymentMethod === "on_platform") {
+        return res.status(400).json({
+          error:
+            "Use the online checkout flow to pay on the platform.",
+        });
+      }
       const transactionReference = normalizeOptionalText(
         req.body.transactionReference
       );
@@ -1995,6 +2191,172 @@ function registerCommerceFeedRoutes({
   );
 
   app.post(
+    "/fees/invoices/:id/checkout",
+    auth,
+    requireRole([ROLE.STUDENT]),
+    asyncRoute(async (req, res) => {
+      const invoiceId = normalizeText(req.params.id);
+      const invoice = await fetchInvoiceById(pool, invoiceId);
+      if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+      if (invoice.student_id !== req.user.id) {
+        return res.status(403).json({ error: "Invoice is outside your scope" });
+      }
+      if (invoice.status === "Paid") {
+        return res.status(409).json({ error: "Invoice is already paid" });
+      }
+      if (!onlineCheckoutReady) {
+        return res.status(400).json({
+          error:
+            "Online checkout is not configured yet. Use transfer/cash for now or ask an admin to connect the provider.",
+        });
+      }
+
+      const existingCheckout = await pool.query(
+        `
+          SELECT id
+          FROM sf_fee_payments
+          WHERE invoice_id = $1 AND status = 'CheckoutPending'
+          ORDER BY created_at DESC
+          LIMIT 1
+        `,
+        [invoice.id]
+      );
+
+      if (existingCheckout.rows[0]) {
+        const paymentRow = (
+          await pool.query(
+            `
+              SELECT
+                p.*,
+                i.title AS invoice_title,
+                i.student_id,
+                i.school_id,
+                i.issued_by_user_id,
+                student.name AS student_name,
+                school.name AS school_name
+              FROM sf_fee_payments p
+              JOIN sf_fee_invoices i ON i.id = p.invoice_id
+              JOIN sf_users student ON student.id = i.student_id
+              JOIN sf_schools school ON school.id = i.school_id
+              WHERE p.id = $1
+              LIMIT 1
+            `,
+            [existingCheckout.rows[0].id]
+          )
+        ).rows[0];
+        return res.json({
+          payment: mapPaymentRow(paymentRow, req.user),
+          message: "Existing checkout resumed. Complete payment to finish.",
+        });
+      }
+
+      const paidForLabel =
+        normalizeOptionalText(req.body.paidForLabel) || invoice.title;
+      const notes = normalizeOptionalText(req.body.notes);
+      const paymentId = makeId();
+      const reference = `SF-FEE-${String(invoice.id).slice(0, 8)}-${Date.now()}-${makeCode(4)}`;
+
+      const initialized = await paymentRail.initializeFeePayment({
+        reference,
+        amountKobo: Number(invoice.amount_kobo),
+        email: req.user.email,
+        metadata: {
+          invoiceId: invoice.id,
+          paymentId,
+          studentId: req.user.id,
+        },
+      });
+
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(
+          `
+            INSERT INTO sf_fee_payments (
+              id, invoice_id, payer_user_id, receiver_user_id, amount_kobo,
+              status, confirmation_code, payment_method, transaction_reference,
+              paid_for_label, receipt_media, notes, payment_provider,
+              provider_reference, checkout_url, access_code,
+              student_marked_at, confirmed_at, school_receipt_issued_at,
+              rejected_at, created_at, updated_at
+            )
+            VALUES ($1,$2,$3,NULL,$4,'CheckoutPending',$5,'on_platform',NULL,$6,'[]'::jsonb,$7,$8,$9,$10,$11,$12,NULL,NULL,NULL,$13,$13)
+          `,
+          [
+            paymentId,
+            invoice.id,
+            req.user.id,
+            Number(invoice.amount_kobo),
+            makeCode(6),
+            paidForLabel,
+            notes,
+            initialized.provider,
+            initialized.reference,
+            initialized.authorizationUrl,
+            initialized.accessCode,
+            nowIso(),
+          ]
+        );
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+
+      const paymentRow = (
+        await pool.query(
+          `
+            SELECT
+              p.*,
+              i.title AS invoice_title,
+              i.student_id,
+              i.school_id,
+              i.issued_by_user_id,
+              student.name AS student_name,
+              school.name AS school_name
+            FROM sf_fee_payments p
+            JOIN sf_fee_invoices i ON i.id = p.invoice_id
+            JOIN sf_users student ON student.id = i.student_id
+            JOIN sf_schools school ON school.id = i.school_id
+            WHERE p.id = $1
+            LIMIT 1
+          `,
+          [paymentId]
+        )
+      ).rows[0];
+
+      safeAudit({
+        actorUserId: req.user.id,
+        actorRole: req.user.role,
+        eventType: "fees.checkout_initialized",
+        status: "success",
+        entityType: "fee_payment",
+        entityId: paymentId,
+        summary: "Student initialized an online fee checkout.",
+        requestMethod: req.method,
+        requestPath: req.originalUrl || req.path,
+        requestIp:
+          normalizeText(req.headers["x-forwarded-for"]).split(",")[0] ||
+          normalizeText(req.ip || req.socket?.remoteAddress || ""),
+        metadata: {
+          invoiceId: invoice.id,
+          paidForLabel,
+          provider: initialized.provider,
+          providerReference: initialized.reference,
+        },
+      });
+
+      return res.status(201).json({
+        payment: mapPaymentRow(paymentRow, req.user),
+        message:
+          "Online checkout opened. Complete payment, then verify it in StudyFlow.",
+      });
+    })
+  );
+
+  app.post(
     "/fees/payments/:id/confirm",
     auth,
     requireRole([ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
@@ -2122,6 +2484,192 @@ function registerCommerceFeedRoutes({
     })
   );
 
+  app.post(
+    "/fees/payments/:id/reconcile",
+    auth,
+    requireRole([ROLE.STUDENT]),
+    asyncRoute(async (req, res) => {
+      const paymentId = normalizeText(req.params.id);
+      const result = await pool.query(
+        `
+          SELECT
+            p.*,
+            i.title AS invoice_title,
+            i.student_id,
+            i.school_id,
+            i.issued_by_user_id,
+            i.amount_kobo AS invoice_amount_kobo,
+            school.state_name AS school_state_name
+          FROM sf_fee_payments p
+          JOIN sf_fee_invoices i ON i.id = p.invoice_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE p.id = $1
+          LIMIT 1
+        `,
+        [paymentId]
+      );
+      const payment = result.rows[0];
+      if (!payment) return res.status(404).json({ error: "Payment record not found" });
+      if (payment.student_id !== req.user.id) {
+        return res.status(403).json({ error: "Payment is outside your scope" });
+      }
+      if (payment.status === "Confirmed") {
+        const invoice = await fetchInvoiceById(pool, payment.invoice_id);
+        return res.json({
+          ok: true,
+          payment: mapPaymentRow(payment, req.user),
+          invoice: mapInvoiceRow(invoice),
+          message: "Payment is already confirmed.",
+        });
+      }
+      if (payment.status !== "CheckoutPending") {
+        return res
+          .status(409)
+          .json({ error: "Payment reconciliation is not available for this record" });
+      }
+      if (!onlineCheckoutReady) {
+        return res.status(400).json({
+          error:
+            "Online checkout is not configured. Ask an admin to connect the payment provider.",
+        });
+      }
+
+      const verification = await paymentRail.verifyFeePayment({
+        reference: payment.provider_reference,
+      });
+
+      if (verification.transactionStatus !== "success") {
+        return res.json({
+          ok: false,
+          payment: mapPaymentRow(payment, req.user),
+          providerStatus: verification.transactionStatus,
+          message: `Provider payment status: ${verification.transactionStatus}.`,
+        });
+      }
+
+      if (verification.amountKobo !== Number(payment.amount_kobo)) {
+        return res.json({
+          ok: false,
+          payment: mapPaymentRow(payment, req.user),
+          message:
+            "Provider amount does not match invoice. Contact support before retrying.",
+        });
+      }
+
+      const { invoice, receipt } = await confirmFeePaymentOnline(
+        payment,
+        payment,
+        {
+          actorUserId: req.user.id,
+          actorRole: req.user.role,
+          via: "reconcile",
+        }
+      );
+
+      const updatedPayment = (
+        await pool.query(
+          `
+            SELECT
+              p.*,
+              i.title AS invoice_title,
+              i.student_id,
+              i.school_id,
+              i.issued_by_user_id,
+              student.name AS student_name,
+              school.name AS school_name
+            FROM sf_fee_payments p
+            JOIN sf_fee_invoices i ON i.id = p.invoice_id
+            JOIN sf_users student ON student.id = i.student_id
+            JOIN sf_schools school ON school.id = i.school_id
+            WHERE p.id = $1
+            LIMIT 1
+          `,
+          [paymentId]
+        )
+      ).rows[0];
+
+      return res.json({
+        ok: true,
+        payment: mapPaymentRow(updatedPayment, req.user),
+        invoice,
+        receipt,
+        message: "Payment verified and school receipt issued.",
+      });
+    })
+  );
+
+  app.post(
+    "/fees/payment-provider/webhook",
+    asyncRoute(async (req, res) => {
+      if (!onlineCheckoutReady) {
+        return res
+          .status(503)
+          .json({ error: "Online checkout provider is not configured" });
+      }
+
+      const signature = normalizeText(req.headers["x-paystack-signature"] || "");
+      const rawBody = Buffer.isBuffer(req.body)
+        ? req.body.toString("utf8")
+        : typeof req.body === "string"
+        ? req.body
+        : "";
+
+      if (!paymentRail.verifyWebhookSignature({ signature, rawBody })) {
+        return res.status(401).json({ error: "Invalid webhook signature" });
+      }
+
+      const event = paymentRail.parseWebhookEvent(rawBody);
+      if (!event || event.eventType !== "charge.success") {
+        return res.json({ ok: true, outcome: "ignored" });
+      }
+
+      const verification = event.verification;
+      if (!verification.reference) {
+        return res.json({ ok: true, outcome: "missing_reference" });
+      }
+
+      const result = await pool.query(
+        `
+          SELECT
+            p.*,
+            i.title AS invoice_title,
+            i.student_id,
+            i.school_id,
+            i.issued_by_user_id,
+            i.amount_kobo AS invoice_amount_kobo,
+            school.state_name AS school_state_name
+          FROM sf_fee_payments p
+          JOIN sf_fee_invoices i ON i.id = p.invoice_id
+          JOIN sf_schools school ON school.id = i.school_id
+          WHERE p.provider_reference = $1
+          LIMIT 1
+        `,
+        [verification.reference]
+      );
+      const payment = result.rows[0];
+      if (!payment) {
+        return res.json({ ok: true, outcome: "not_found" });
+      }
+      if (payment.status === "Confirmed") {
+        return res.json({ ok: true, outcome: "confirmed", alreadyProcessed: true });
+      }
+      if (payment.status !== "CheckoutPending") {
+        return res.json({ ok: true, outcome: "not_checkout_pending" });
+      }
+      if (verification.amountKobo !== Number(payment.amount_kobo)) {
+        return res.json({ ok: true, outcome: "amount_mismatch" });
+      }
+
+      await confirmFeePaymentOnline(payment, payment, {
+        actorUserId: payment.payer_user_id,
+        actorRole: "student",
+        via: "webhook",
+      });
+
+      return res.json({ ok: true, outcome: "confirmed" });
+    })
+  );
+
   app.get(
     "/fees/payments",
     auth,
@@ -2171,39 +2719,7 @@ function registerCommerceFeedRoutes({
         params
       );
 
-      return res.json(
-        result.rows.map((row) => ({
-          id: row.id,
-          invoiceId: row.invoice_id,
-          invoiceTitle: row.invoice_title,
-          studentId: row.student_id,
-          studentName: row.student_name,
-          schoolId: row.school_id,
-          schoolName: row.school_name,
-          amountKobo: Number(row.amount_kobo) || 0,
-          amountNaira: koboToNaira(row.amount_kobo),
-          status: row.status,
-          paymentMethod: row.payment_method || "transfer",
-          transactionReference: row.transaction_reference || "",
-          notes: row.notes || "",
-          paidForLabel: row.paid_for_label || row.invoice_title,
-          receiptMedia: normalizeMediaItems(
-            safeJsonParse(row.receipt_media, []),
-            12
-          ),
-          schoolReceiptNo: row.school_receipt_no || "",
-          schoolReceiptNote: row.school_receipt_note || "",
-          schoolReceiptIssuedAt: row.school_receipt_issued_at || null,
-          confirmationCode:
-            actor.role === ROLE.STUDENT && row.status === "PendingConfirmation"
-              ? row.confirmation_code
-              : null,
-          studentMarkedAt: row.student_marked_at,
-          confirmedAt: row.confirmed_at,
-          createdAt: row.created_at,
-          updatedAt: row.updated_at,
-        }))
-      );
+      return res.json(result.rows.map((row) => mapPaymentRow(row, actor)));
     })
   );
 

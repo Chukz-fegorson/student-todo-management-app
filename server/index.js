@@ -20,6 +20,7 @@ const { registerCollaborationRoutes } = require("./routes/collaboration");
 const { registerCoursesRoutes } = require("./routes/courses");
 const { registerDirectoryRoutes } = require("./routes/directory");
 const { registerSystemRoutes } = require("./routes/system");
+const { paystack } = require("./paystack");
 
 // This file is the main StudyFlow API server.
 // Think of it as the "school principal" that coordinates auth, tasks,
@@ -2907,7 +2908,16 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: "12mb" }));
+app.use((req, res, next) => {
+  if (req.path === "/fees/payment-provider/webhook") {
+    return express.raw({ type: "application/json", limit: "1mb" })(
+      req,
+      res,
+      next
+    );
+  }
+  return express.json({ limit: "12mb" })(req, res, next);
+});
 
 const auth = asyncRoute(async (req, res, next) => {
   const token = (req.headers.authorization || "")
@@ -3140,6 +3150,7 @@ registerCommerceFeedRoutes({
   ROLE,
   notifyUsers: safeNotify,
   auditEvent: safeAudit,
+  paymentRail: paystack,
 });
 
 registerParentRoutes({

@@ -91,6 +91,26 @@ test("collaboration draft snapshots keep recoverable text data and omit media pa
   });
 });
 
+test("collaboration draft snapshots tolerate null callSession and transcriptionJob", () => {
+  const snapshot = createMeetingDraftSnapshot({
+    acceptedSummaryTodos: [],
+    attachments: [],
+    callSession: null,
+    meetingId: "meeting-null",
+    summary: null,
+    transcript: "",
+    transcriptionJob: null,
+  });
+
+  assert.deepEqual(snapshot.callSession, {
+    active: false,
+    meetingId: "",
+    startedAt: null,
+    joinUrl: "",
+  });
+  assert.equal(snapshot.transcriptionJob, null);
+});
+
 test("collaboration draft snapshots parse safely and restore only when they are still relevant", () => {
   const parsed = parseMeetingDraftSnapshot(
     JSON.stringify({

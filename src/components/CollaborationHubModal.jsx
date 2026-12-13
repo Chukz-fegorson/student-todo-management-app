@@ -189,8 +189,8 @@ export default function CollaborationHubModal({
           <div>
             <div className="modal-title">Collaboration Hub</div>
             <div className="collab-header-sub">
-              {ROLE_LABELS[user.role] || "User"} | zero-cost calls, chat, transcript,
-              AI summary, and calendar-ready meetings.
+              {ROLE_LABELS[user.role] || "User"} | community feed, direct chat, broadcasts,
+              meetings, and shared notes in one place.
             </div>
           </div>
 
@@ -207,29 +207,29 @@ export default function CollaborationHubModal({
 
         <section className="module-hero module-hero-compact collab-module-hero">
           <div className="module-hero-copy">
-            <div className="module-kicker">Collaboration</div>
+            <div className="module-kicker">Community & Collaboration</div>
             <div className="module-title-row">
               <h2>
-                {tab === "chat"
-                  ? "Chat and Broadcast"
-                  : tab === "meetings"
-                    ? "Meetings, Transcript, and AI Notes"
-                    : "Community Feed"}
+                {tab === "feed"
+                  ? "Community Feed"
+                  : tab === "chat"
+                    ? "Chat and Broadcast"
+                    : "Meetings, Transcript, and AI Notes"}
               </h2>
               <span className="module-pill">
-                {tab === "chat"
-                  ? `${chatDirectory.length} people`
-                  : tab === "meetings"
-                    ? `${visibleMeetings.length} meetings`
-                    : "Live timeline"}
+                {tab === "feed"
+                  ? "Live timeline"
+                  : tab === "chat"
+                    ? `${chatDirectory.length} people`
+                    : `${visibleMeetings.length} meetings`}
               </span>
             </div>
             <p>
-              {tab === "chat"
-                ? "Hold direct conversations, send broadcasts, and keep message context visible like a real communication workspace."
-                : tab === "meetings"
-                  ? "Create meetings, run calls, capture transcripts, generate AI summaries, and sync accepted actions back into work."
-                  : "See community conversation in one stream and participate without leaving the collaboration module."}
+              {tab === "feed"
+                ? "See community conversation in one stream and participate without leaving the collaboration module."
+                : tab === "chat"
+                  ? "Hold direct conversations, send broadcasts, and keep message context visible like a real communication workspace."
+                  : "Create meetings, run calls, capture transcripts, generate AI summaries, and sync accepted actions back into work."}
             </p>
             <div className="module-highlight-row">
               {(collabHighlights[tab] || []).map((entry) => (
@@ -244,6 +244,13 @@ export default function CollaborationHubModal({
         <div className="collab-tabs">
           <button
             type="button"
+            className={`auth-tab ${tab === "feed" ? "active" : ""}`}
+            onClick={() => setTab("feed")}
+          >
+            Community Feed
+          </button>
+          <button
+            type="button"
             className={`auth-tab ${tab === "chat" ? "active" : ""}`}
             onClick={() => setTab("chat")}
           >
@@ -255,13 +262,6 @@ export default function CollaborationHubModal({
             onClick={() => setTab("meetings")}
           >
             Meetings & Notes
-          </button>
-          <button
-            type="button"
-            className={`auth-tab ${tab === "feed" ? "active" : ""}`}
-            onClick={() => setTab("feed")}
-          >
-            Community Feed
           </button>
         </div>
 

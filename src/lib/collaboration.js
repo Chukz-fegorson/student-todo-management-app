@@ -441,36 +441,38 @@ function normalizeTranscriptAttachment(entry) {
 }
 
 function normalizeMeetingCallSession(callSession = {}) {
-  const meetingId = String(callSession.meetingId || "").trim();
+  const session = callSession && typeof callSession === "object" ? callSession : {};
+  const meetingId = String(session.meetingId || "").trim();
   return {
-    active: Boolean(callSession.active && meetingId),
+    active: Boolean(session.active && meetingId),
     meetingId,
-    startedAt: String(callSession.startedAt || "").trim() || null,
-    joinUrl: String(callSession.joinUrl || "").trim(),
+    startedAt: String(session.startedAt || "").trim() || null,
+    joinUrl: String(session.joinUrl || "").trim(),
   };
 }
 
 function normalizeMeetingTranscriptJob(job = {}) {
-  const id = String(job.id || "").trim();
+  const payload = job && typeof job === "object" ? job : {};
+  const id = String(payload.id || "").trim();
   if (!id) return null;
 
-  const status = String(job.status || "").trim().toLowerCase();
+  const status = String(payload.status || "").trim().toLowerCase();
   return {
-    attachmentName: String(job.attachmentName || "").trim() || null,
-    createdAt: String(job.createdAt || "").trim() || null,
-    error: String(job.error || "").trim(),
-    finishedAt: String(job.finishedAt || "").trim() || null,
+    attachmentName: String(payload.attachmentName || "").trim() || null,
+    createdAt: String(payload.createdAt || "").trim() || null,
+    error: String(payload.error || "").trim(),
+    finishedAt: String(payload.finishedAt || "").trim() || null,
     id,
-    meetingId: String(job.meetingId || "").trim() || null,
-    meetingTitle: String(job.meetingTitle || "").trim() || null,
-    pollAfterMs: Number.isFinite(Number(job.pollAfterMs))
-      ? Math.max(1000, Math.min(30000, Number(job.pollAfterMs)))
+    meetingId: String(payload.meetingId || "").trim() || null,
+    meetingTitle: String(payload.meetingTitle || "").trim() || null,
+    pollAfterMs: Number.isFinite(Number(payload.pollAfterMs))
+      ? Math.max(1000, Math.min(30000, Number(payload.pollAfterMs)))
       : 2500,
     result:
-      job.result && typeof job.result === "object" && !Array.isArray(job.result)
-        ? job.result
+      payload.result && typeof payload.result === "object" && !Array.isArray(payload.result)
+        ? payload.result
         : null,
-    startedAt: String(job.startedAt || "").trim() || null,
+    startedAt: String(payload.startedAt || "").trim() || null,
     status:
       status === "queued" ||
       status === "processing" ||
@@ -478,7 +480,7 @@ function normalizeMeetingTranscriptJob(job = {}) {
       status === "failed"
         ? status
         : "queued",
-    updatedAt: String(job.updatedAt || "").trim() || null,
+    updatedAt: String(payload.updatedAt || "").trim() || null,
   };
 }
 

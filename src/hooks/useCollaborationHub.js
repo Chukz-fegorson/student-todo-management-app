@@ -364,7 +364,7 @@ function getTranscribableMediaAttachment(attachments = []) {
 }
 
 export function useCollaborationHub({ user, onClose, navRoute }) {
-  const [tab, setTab] = useState("chat");
+  const [tab, setTab] = useState("feed");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -1071,6 +1071,22 @@ export function useCollaborationHub({ user, onClose, navRoute }) {
     ]
   );
 
+  const persistMeetingNotesReport = useCallback(
+    async (meetingId, transcript, summary, successMessage) => {
+      const updated = await apiPut(`/meetings/${meetingId}/notes`, {
+        transcript,
+        summary,
+      });
+      setMeetingDetail(updated);
+      setMeetings((prev) =>
+        prev.map((entry) => (entry.id === updated.id ? updated : entry))
+      );
+      if (successMessage) setNotice(successMessage);
+      return updated;
+    },
+    []
+  );
+
   const autosaveCallToServer = useCallback(
     async (options = {}) => {
       const force = Boolean(options.force);
@@ -1387,22 +1403,6 @@ export function useCollaborationHub({ user, onClose, navRoute }) {
       }
     },
     [meetingForm]
-  );
-
-  const persistMeetingNotesReport = useCallback(
-    async (meetingId, transcript, summary, successMessage) => {
-      const updated = await apiPut(`/meetings/${meetingId}/notes`, {
-        transcript,
-        summary,
-      });
-      setMeetingDetail(updated);
-      setMeetings((prev) =>
-        prev.map((entry) => (entry.id === updated.id ? updated : entry))
-      );
-      if (successMessage) setNotice(successMessage);
-      return updated;
-    },
-    []
   );
 
   const requestAiMeetingSummary = useCallback(async (transcript, meetingContext = {}) => {

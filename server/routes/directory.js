@@ -4,6 +4,7 @@
  * Endpoints:
  *   GET /students
  *   GET /schools
+ *   GET /directory/schools
  */
 
 function registerDirectoryRoutes(deps) {
@@ -18,6 +19,8 @@ function registerDirectoryRoutes(deps) {
     computeEffectiveProgress,
     mapUser,
     listScopedSchools,
+    normalizeOptionalText,
+    pool,
   } = deps;
 
   app.get(
@@ -96,6 +99,43 @@ function registerDirectoryRoutes(deps) {
           ownerUserId: row.owner_user_id || null,
           studentCount: row.student_count || 0,
           taskCount: row.task_count || 0,
+          createdAt: row.created_at,
+        }))
+      );
+    })
+  );
+
+  app.get(
+    "/directory/schools",
+    asyncRoute(async (req, res) => {
+      const stateFilter = normalizeOptionalText(req.query.state);
+      const lgaFilter = normalizeOptionalText(req.query.lga);
+      const params = [];
+      const clauses = ["1=1"];
+
+      if (stateFilter) {
+        params.push(stateFilter.toLowerCase());
+        clauses.push(`LOWER(state_name) = $${params.length}`);
+      }
+      if (lgaFilter) {
+        params.push(lgaFilter.toLowerCase());
+        clauses.push(`LOWER(lga_name) = $${params.length}`);
+      }
+
+      const query = `
+        SELECT id, name, state_name, lga_name, created_at
+        FROM sf_schools
+        WHERE ${clauses.join(" AND ")}
+        ORDER BY state_name, lga_name, name
+        LIMIT 1000
+      `;
+      const result = await pool.query(query, params);
+      res.json(
+        result.rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          stateName: row.state_name,
+          lgaName: row.lga_name,
           createdAt: row.created_at,
         }))
       );

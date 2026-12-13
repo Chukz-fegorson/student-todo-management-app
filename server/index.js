@@ -2946,70 +2946,62 @@ app.get(
   })
 );
 
-app.get(
-  "/directory/schools",
-  asyncRoute(async (req, res) => {
-    const stateFilter = normalizeOptionalText(req.query.state);
-    const lgaFilter = normalizeOptionalText(req.query.lga);
-    const params = [];
-    const clauses = ["1=1"];
-
-    if (stateFilter) {
-      params.push(stateFilter.toLowerCase());
-      clauses.push(`LOWER(state_name) = $${params.length}`);
-    }
-    if (lgaFilter) {
-      params.push(lgaFilter.toLowerCase());
-      clauses.push(`LOWER(lga_name) = $${params.length}`);
-    }
-
-    const query = `
-      SELECT id, name, state_name, lga_name, created_at
-      FROM sf_schools
-      WHERE ${clauses.join(" AND ")}
-      ORDER BY state_name, lga_name, name
-      LIMIT 1000
-    `;
-    const result = await pool.query(query, params);
-    res.json(
-      result.rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        stateName: row.state_name,
-        lgaName: row.lga_name,
-        createdAt: row.created_at,
-      }))
-    );
-  })
-);
-
-registerAnalyticsRoutes({
-  APP_BASE_URL,
-  AUTH_DEBUG_RESET,
-  GRADE_SCORE_MAP,
-  JITSI_BASE_URL,
-  RESET_PASSWORD_TOKEN_TTL_MINUTES,
+registerDirectoryRoutes({
+  app,
+  auth,
+  asyncRoute,
+  requireRole,
   ROLE,
-  STATUS,
+  listScopedStudents,
+  fetchTasksByStudentIds,
+  computeEffectiveProgress,
+  mapUser,
+  listScopedSchools,
+  normalizeOptionalText,
+  pool,
+});
+
+registerAuthRoutes({
   app,
   asyncRoute,
   auth,
+  normalizeText,
+  normalizeOptionalText,
+  normalizeEmail,
+  normalizeRole,
+  ROLE,
   buildAuthRateLimitKey,
-  buildMeetingCalendarIcs,
+  getAuthRateLimitState,
+  rejectTooManyAttempts,
+  recordAuthFailure,
+  clearAuthFailures,
+  validatePrivilegedSignupKey,
+  requestIp,
+  pool,
+  makeId,
+  makeParentLinkCode,
+  nowIso,
+  findUserById,
+  signToken,
+  safeAudit,
+  mapUser,
+  hashResetToken,
+  RESET_PASSWORD_TOKEN_TTL_MINUTES,
+  AUTH_DEBUG_RESET,
+  APP_BASE_URL,
+  isUnder18Dob,
+});
+
+registerCoursesRoutes({
+  ROLE,
+  app,
+  asyncRoute,
+  auth,
   buildStudentCgpaSummary,
   canAccessCourse,
-  canAccessTask,
   canManageBundle,
   canManageCourse,
-  canTransitionStatus,
-  canonicalStatus,
-  clearAuthFailures,
-  computeEffectiveProgress,
   countStudentAssessmentAttempts,
-  crypto,
-  deriveActionClientKey,
-  fetchActionItemById,
-  fetchActionItemsByUser,
   fetchAssessmentAttempts,
   fetchAssessmentById,
   fetchAssessmentQuestions,
@@ -3019,74 +3011,129 @@ registerAnalyticsRoutes({
   fetchCourseById,
   fetchCourseEnrollments,
   fetchCourseModules,
-  fetchMeetingById,
-  fetchMeetingParticipants,
   fetchStudentCourseEnrollment,
-  fetchTaskById,
-  fetchTasksByStudentIds,
   filterAccessibleStudentIds,
-  findUserById,
-  getAuthRateLimitState,
-  hashResetToken,
-  isAllowedCreateStatus,
   isCourseEnrollmentActive,
-  isMeetingParticipant,
-  isSubmittedStatus,
-  isUnder18Dob,
-  listAccessibleUsers,
-  listMeetingsForUser,
   listScopedCourseBundles,
   listScopedCourses,
-  listScopedSchools,
-  listScopedStudents,
   makeId,
-  makeParentLinkCode,
-  mapActionItem,
   mapAssessmentQuestion,
   mapCourse,
   mapCourseAssessment,
   mapCourseAttempt,
   mapCourseBundle,
   mapCourseModule,
-  mapMeeting,
-  mapMessage,
-  mapNotification,
-  mapTask,
-  mapUser,
-  normalizeActionClientKey,
   normalizeAssessmentType,
   normalizeBoundedInteger,
-  normalizeCategory,
   normalizeCourseEnrollmentStatus,
   normalizeCourseOwnerRole,
   normalizeCoursePricingType,
-  normalizeEmail,
   normalizeIdArray,
+  normalizeOptionalText,
+  normalizeQuestionType,
+  normalizeText,
+  nowIso,
+  parseOptionalDeadline,
+  pool,
+  requestIp,
+  requireRole,
+  safeAudit,
+  safeNotify,
+});
+
+registerCollaborationRoutes({
+  ROLE,
+  app,
+  asyncRoute,
+  auth,
+  buildMeetingCalendarIcs,
+  crypto,
+  deriveActionClientKey,
+  fetchActionItemById,
+  fetchActionItemsByUser,
+  fetchMeetingById,
+  fetchMeetingParticipants,
+  isMeetingParticipant,
+  JITSI_BASE_URL,
+  listAccessibleUsers,
+  listMeetingsForUser,
+  makeId,
+  mapActionItem,
+  mapMeeting,
+  mapMessage,
+  mapUser,
+  normalizeActionClientKey,
+  normalizeIdArray,
+  normalizeOptionalText,
+  normalizeText,
+  nowIso,
+  parseOptionalDeadline,
+  pool,
+  requestIp,
+  requireRole,
+  safeAudit,
+  safeNotify,
+});
+
+registerNotificationsRoutes({
+  ROLE,
+  app,
+  asyncRoute,
+  auth,
+  mapNotification,
+  normalizeOptionalText,
+  normalizeText,
+  nowIso,
+  pool,
+  requestIp,
+  requireRole,
+});
+
+registerTasksRoutes({
+  GRADE_SCORE_MAP,
+  ROLE,
+  STATUS,
+  app,
+  asyncRoute,
+  auth,
+  canAccessTask,
+  canTransitionStatus,
+  canonicalStatus,
+  fetchTaskById,
+  fetchTasksByStudentIds,
+  filterAccessibleStudentIds,
+  isAllowedCreateStatus,
+  isSubmittedStatus,
+  listScopedStudents,
+  makeId,
+  mapTask,
+  normalizeCategory,
   normalizeOptionalText,
   normalizePriority,
   normalizeProgress,
-  normalizeQuestionType,
   normalizeReminderOffsets,
-  normalizeRole,
   normalizeStatus,
   normalizeText,
   nowIso,
   parseOptionalDeadline,
   pool,
-  recordAuthFailure,
-  registerAuthRoutes,
-  registerCollaborationRoutes,
-  registerCoursesRoutes,
-  registerDirectoryRoutes,
-  registerNotificationsRoutes,
-  registerTasksRoutes,
-  rejectTooManyAttempts,
   requestIp,
   requireRole,
   safeAudit,
   safeNotify,
-  signToken,
-  validatePrivilegedSignupKey,
+});
+
+registerAnalyticsRoutes({
+  ROLE,
+  app,
+  asyncRoute,
+  auth,
+  computeEffectiveProgress,
+  fetchTasksByStudentIds,
+  listScopedSchools,
+  listScopedStudents,
+  pool,
+  requireRole,
 });
 
 registerCommerceFeedRoutes({

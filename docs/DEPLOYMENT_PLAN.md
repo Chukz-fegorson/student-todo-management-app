@@ -58,9 +58,35 @@ This matches your own `MASTER_PLAN.md` "Level 1" infrastructure and is the lowes
 - **Database:** Neon, Supabase, or Render/Railway Postgres, in a region as close to Nigeria as the provider allows (usually EU).
 
 ### Step 1 — Create the managed database
-1. Create a Postgres instance (Neon/Supabase/Render/Railway).
-2. Copy the pooled connection string. Ensure it includes SSL (`?sslmode=require`) or rely on the `NODE_ENV=production` SSL block in `db.js`.
-3. Save it as `DATABASE_URL` (this is the value the backend will use).
+A Render Blueprint is committed at `render.yaml`. It creates a Render Postgres
+(`studyflow-db`, persistent `0.5c-1g` plan, `frankfurt` region, pgbouncer pool)
+and wires its connection string into the backend automatically as
+`DATABASE_URL`. Render's **free** Postgres is deleted after 30 days, so the
+blueprint uses a paid plan for a real pilot.
+
+To deploy the blueprint:
+1. Render Dashboard → **New → Blueprint** → connect the GitHub repo.
+2. Pick the **v3** branch. Render reads `render.yaml` and creates both the
+   web service and the database.
+3. When prompted (`sync: false` values), fill in the secret env vars listed in
+   Step 4.
+
+The connection string is managed by Render; you do not paste it by hand.
+
+#### Data migration: not needed for the current data
+The local database currently holds **only seeded test data** (7,809 users,
+3,700 tasks, 370 schools, all created in one batch from `@studyflow.com`
+addresses). Do **not** migrate it. The cloud database starts empty and the
+backend auto-creates all `sf_*` tables on first boot (`start()` →
+`bootstrapSchema()`), so you register real accounts on the live app.
+
+If later you ever hold **real** school data locally and want to move it up, use
+`pg_dump` locally and `psql` against the Render external connection string:
+```powershell
+.\.tools\pgsql\bin\pg_dump.exe -h localhost -U studyflow -d studyflow --no-owner --no-acl -f studyflow.sql
+# then restore to the Render external database URL (from the Render dashboard)
+```
+(`pg_dump` output is plain SQL; verify no plaintext secrets are included.)
 
 ### Step 2 — Prepare the backend for the host
 No architecture change is required. The backend already:

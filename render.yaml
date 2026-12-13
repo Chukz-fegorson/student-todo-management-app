@@ -46,7 +46,11 @@ services:
         value: "30"
 
 databases:
+  # Small persistent plan. Render's FREE Postgres is deleted after 30 days,
+  # so use a paid plan for anything you want to keep. Bump the plan later if
+  # the pilot schools grow.
   - name: studyflow-db
-    plan: free
+    plan: 0.5c-1g
     region: frankfurt
     postgresMajorVersion: "18"
+    connectionPool: pgbouncer

@@ -1,0 +1,12 @@
+node_modules
+server/node_modules
+.tools
+.data
+.vercel
+archive
+dist
+*.log
+.env
+.env.local
+server/.env
+StudyFlow-v3.bundle

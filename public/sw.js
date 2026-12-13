@@ -39,3 +39,49 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+self.addEventListener("push", (event) => {
+  let payload = { title: "StudyFlow", body: "You have a new notification.", data: {} };
+  try {
+    payload = event.data?.json() || payload;
+  } catch {
+    payload.body = event.data?.text() || payload.body;
+  }
+
+  const title = payload.title || "StudyFlow";
+  const options = {
+    body: payload.body || "",
+    icon: payload.icon || "/vite.svg",
+    badge: payload.badge || "/vite.svg",
+    data: payload.data || {},
+    tag: payload.tag || "studyflow-notification",
+    requireInteraction: false,
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  let url = "/";
+  if (data.entityType && data.entityId) {
+    url = `/?module=${data.entityType}&entityId=${encodeURIComponent(data.entityId)}`;
+  } else if (data.type) {
+    url = `/?module=${data.type}`;
+  }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && "focus" in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(url);
+      }
+    })
+  );
+});

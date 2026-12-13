@@ -660,6 +660,48 @@
   gap: 0.5rem;
 }
 
+.push-prompt {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 1000;
+  max-width: 360px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.push-prompt-content {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.push-prompt-content strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.push-prompt-content p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.push-prompt-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.push-prompt-error {
+  margin-top: 0.5rem;
+  color: #ff9aa2;
+  font-size: 0.8rem;
+}
+
 /* Problem cards */
 .auth-landing-problem-card {
   background: rgba(255, 255, 255, 0.03);

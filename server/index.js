@@ -23,6 +23,11 @@ const { registerDirectoryRoutes } = require("./routes/directory");
 const { registerSystemRoutes } = require("./routes/system");
 const { paystack } = require("./paystack");
 const { opay } = require("./opay");
+const {
+  getPushPublicKey,
+  sendPushNotification,
+  sendPushToUsers,
+} = require("./pushNotifications");
 
 // This file is the main StudyFlow API server.
 // Think of it as the "school principal" that coordinates auth, tasks,
@@ -1310,9 +1315,25 @@ async function createNotifications(userIds, payload = {}) {
 }
 
 function safeNotify(userIds, payload) {
-  return createNotifications(userIds, payload).catch((error) => {
+  const notificationPromise = createNotifications(userIds, payload).catch((error) => {
     console.error("Failed to create notifications:", error?.message || error);
   });
+
+  const pushPromise = sendPushToUsers({
+    pool,
+    userIds,
+    title: payload.title || "StudyFlow",
+    body: payload.body || "",
+    data: {
+      type: payload.type || null,
+      entityType: payload.entityType || null,
+      entityId: payload.entityId || null,
+    },
+  }).catch((error) => {
+    console.error("Failed to send push notifications:", error?.message || error);
+  });
+
+  return Promise.all([notificationPromise, pushPromise]).then(() => undefined);
 }
 
 async function findUserById(userId) {
@@ -2546,6 +2567,22 @@ async function bootstrapSchemaLocked() {
     CREATE INDEX IF NOT EXISTS idx_sf_notifications_unread
       ON sf_notifications(user_id, is_read);
 
+    CREATE TABLE IF NOT EXISTS sf_push_subscriptions (
+      id UUID PRIMARY KEY,
+      user_id UUID NOT NULL REFERENCES sf_users(id) ON DELETE CASCADE,
+      endpoint TEXT NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      user_agent TEXT,
+      expires_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(user_id, endpoint)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_sf_push_subscriptions_user
+      ON sf_push_subscriptions(user_id);
+
     CREATE TABLE IF NOT EXISTS sf_audit_events (
       id UUID PRIMARY KEY,
       actor_user_id UUID REFERENCES sf_users(id) ON DELETE SET NULL,
@@ -3121,6 +3158,8 @@ registerNotificationsRoutes({
   app,
   asyncRoute,
   auth,
+  getPushPublicKey,
+  makeId,
   mapNotification,
   normalizeOptionalText,
   normalizeText,
@@ -3128,6 +3167,7 @@ registerNotificationsRoutes({
   pool,
   requestIp,
   requireRole,
+  sendPushNotification,
 });
 
 registerTasksRoutes({

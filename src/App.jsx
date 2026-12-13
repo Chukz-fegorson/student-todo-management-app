@@ -4,6 +4,7 @@ import { clearAllAuth, getSession, setSession } from "./lib/storage";
 import { ROLE_LABELS } from "./lib/constants";
 import NotificationCenter from "./components/NotificationCenter";
 import CommandPalette from "./components/CommandPalette";
+import PushNotificationPrompt from "./components/PushNotificationPrompt";
 import { NAVIGATION_EVENT, createNavigationIntent } from "./lib/navigation";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -412,6 +413,8 @@ export default function App() {
             </button>
           </div>
         )}
+
+        <PushNotificationPrompt />
 
         <Suspense
           fallback={

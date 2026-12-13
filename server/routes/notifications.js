@@ -9,6 +9,8 @@ function registerNotificationsRoutes(deps) {
     app,
     asyncRoute,
     auth,
+    getPushPublicKey,
+    makeId,
     mapNotification,
     normalizeOptionalText,
     normalizeText,
@@ -16,8 +18,92 @@ function registerNotificationsRoutes(deps) {
     pool,
     requestIp,
     requireRole,
+    sendPushNotification,
   } = deps;
   /* eslint-enable no-unused-vars */
+
+  app.get(
+    "/notifications/vapid-public-key",
+    asyncRoute(async (_req, res) => {
+      const publicKey = typeof getPushPublicKey === "function" ? getPushPublicKey() : null;
+      return res.json({ publicKey, pushEnabled: Boolean(publicKey) });
+    })
+  );
+
+  app.post(
+    "/notifications/push-subscribe",
+    auth,
+    requireRole([ROLE.STUDENT, ROLE.PARENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const endpoint = normalizeText(req.body.endpoint);
+      const p256dh = normalizeText(req.body.keys?.p256dh || req.body.p256dh);
+      const auth = normalizeText(req.body.keys?.auth || req.body.auth);
+      const userAgent = normalizeText(req.body.userAgent || req.headers["user-agent"]);
+
+      if (!endpoint || !p256dh || !auth) {
+        return res.status(400).json({ error: "Push subscription details are required." });
+      }
+
+      const id = (typeof makeId === "function" ? makeId() : null) || require("crypto").randomUUID();
+      const expiresAt = req.body.expirationTime
+        ? new Date(Number(req.body.expirationTime)).toISOString()
+        : null;
+
+      await pool.query(
+        `
+          INSERT INTO sf_push_subscriptions (
+            id, user_id, endpoint, p256dh, auth, user_agent, expires_at, created_at, updated_at
+          )
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+          ON CONFLICT (user_id, endpoint)
+          DO UPDATE SET
+            p256dh = EXCLUDED.p256dh,
+            auth = EXCLUDED.auth,
+            user_agent = EXCLUDED.user_agent,
+            expires_at = EXCLUDED.expires_at,
+            updated_at = EXCLUDED.updated_at
+        `,
+        [id, req.user.id, endpoint, p256dh, auth, userAgent, expiresAt, nowIso()]
+      );
+
+      return res.json({ ok: true });
+    })
+  );
+
+  app.post(
+    "/notifications/push-unsubscribe",
+    auth,
+    requireRole([ROLE.STUDENT, ROLE.PARENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      const endpoint = normalizeText(req.body.endpoint);
+      if (!endpoint) {
+        return res.status(400).json({ error: "Endpoint is required." });
+      }
+      await pool.query(
+        "DELETE FROM sf_push_subscriptions WHERE user_id = $1 AND endpoint = $2",
+        [req.user.id, endpoint]
+      );
+      return res.json({ ok: true });
+    })
+  );
+
+  app.post(
+    "/notifications/push-test",
+    auth,
+    requireRole([ROLE.STUDENT, ROLE.PARENT, ROLE.SCHOOL, ROLE.STATE, ROLE.FEDERAL]),
+    asyncRoute(async (req, res) => {
+      if (typeof sendPushNotification !== "function") {
+        return res.status(503).json({ error: "Push notifications are not configured." });
+      }
+      const result = await sendPushNotification({
+        pool,
+        userId: req.user.id,
+        title: normalizeText(req.body.title) || "StudyFlow",
+        body: normalizeText(req.body.body) || "This is a test push notification.",
+      });
+      return res.json({ ok: true, result });
+    })
+  );
 
   app.get(
   "/notifications",

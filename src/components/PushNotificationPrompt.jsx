@@ -8,6 +8,7 @@ import {
 export default function PushNotificationPrompt() {
   const [state, setState] = useState("checking"); // checking, hidden, prompt, subscribed, denied, error
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -30,7 +31,12 @@ export default function PushNotificationPrompt() {
         } catch (err) {
           if (active) {
             setState("error");
-            setError(err.message || "Could not enable push notifications.");
+            const message = err.message || "";
+            if (message.includes("Cannot reach StudyFlow backend") || message.includes("DOCTYPE") || message.includes("<!")) {
+              setError("StudyFlow backend is unavailable. Please try again after the server is redeployed.");
+            } else {
+              setError(message || "Could not enable push notifications.");
+            }
           }
         }
         return;
@@ -38,7 +44,9 @@ export default function PushNotificationPrompt() {
       if (active) setState("prompt");
     }
 
-    check();
+    check().catch(() => {
+      if (active) setState("hidden");
+    });
     return () => {
       active = false;
     };
@@ -46,6 +54,7 @@ export default function PushNotificationPrompt() {
 
   async function enable() {
     setError("");
+    setLoading(true);
     try {
       const permission = await requestNotificationPermission();
       if (permission !== "granted") {
@@ -56,7 +65,14 @@ export default function PushNotificationPrompt() {
       setState("subscribed");
     } catch (err) {
       setState("error");
-      setError(err.message || "Could not enable push notifications.");
+      const message = err.message || "";
+      if (message.includes("Cannot reach StudyFlow backend") || message.includes("DOCTYPE") || message.includes("<!")) {
+        setError("StudyFlow backend is unavailable. Please try again after the server is redeployed.");
+      } else {
+        setError(message || "Could not enable push notifications.");
+      }
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -76,8 +92,8 @@ export default function PushNotificationPrompt() {
           <p>Get alerts for assignments, fees, and school updates even when StudyFlow is closed.</p>
         </div>
         <div className="push-prompt-actions">
-          <button type="button" className="btn btn-primary btn-sm" onClick={enable}>
-            Enable notifications
+          <button type="button" className="btn btn-primary btn-sm" onClick={enable} disabled={loading}>
+            {loading ? "Enabling..." : "Enable notifications"}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>
             Not now

@@ -47,6 +47,12 @@ const SCHOOL_MODULE_META = {
     description:
       "Operate school listings, oversee student commerce, and monitor trust and transaction completion in one space.",
   },
+  oversight: {
+    kicker: "Oversight",
+    title: "Analytics and Governance",
+    description:
+      "See aggregated performance, fee collection, defaulters, and school activity across your scope.",
+  },
 };
 
 const SCHOOL_MODULE_TABS = [
@@ -55,6 +61,7 @@ const SCHOOL_MODULE_TABS = [
   { id: "courses", label: "Courses" },
   { id: "collab", label: "Collab Hub" },
   { id: "market", label: "Marketplace" },
+  { id: "oversight", label: "Analytics" },
 ];
 
 const GOVERNANCE_MODULE_TABS = [
@@ -63,6 +70,7 @@ const GOVERNANCE_MODULE_TABS = [
   { id: "fees", label: "Fees" },
   { id: "collab", label: "Collab Hub" },
   { id: "market", label: "Marketplace" },
+  { id: "oversight", label: "Oversight" },
 ];
 
 function toggleId(arr, id) {
@@ -450,7 +458,7 @@ export function useSchoolWorkspace({ user, navRoute, notificationSummary }) {
     if (!navRoute?.ts) return;
 
     const nextModule = navRoute.module;
-    if (["tasks", "courses", "collab", "fees", "market"].includes(nextModule)) {
+    if (["tasks", "courses", "collab", "fees", "market", "oversight"].includes(nextModule)) {
       setView(nextModule);
     }
 

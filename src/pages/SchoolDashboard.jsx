@@ -8,6 +8,7 @@ const CollaborationHubModal = lazy(
 );
 const CoursesWorkspace = lazy(() => import("../components/CoursesWorkspace"));
 const FeesWorkspace = lazy(() => import("../components/FeesWorkspace"));
+const GovernanceDashboard = lazy(() => import("../components/GovernanceDashboard"));
 const MarketplaceWorkspace = lazy(
   () => import("../components/MarketplaceWorkspace")
 );
@@ -125,6 +126,8 @@ export default function SchoolDashboard({ user, navRoute, notificationSummary })
               <CoursesWorkspace user={user} navRoute={navRoute} />
             ) : view === "fees" ? (
               <FeesWorkspace user={user} navRoute={navRoute} />
+            ) : view === "oversight" ? (
+              <GovernanceDashboard user={user} />
             ) : view === "market" ? (
               <MarketplaceWorkspace user={user} navRoute={navRoute} />
             ) : (

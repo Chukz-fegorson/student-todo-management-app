@@ -1,0 +1,52 @@
+#################################################################
+# StudyFlow backend + database (Render Blueprint)
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> connect the
+# GitHub repo -> select branch v3. Render reads this file and
+# creates the web service and Postgres instance together.
+#################################################################
+
+services:
+  - type: web
+    name: studyflow-api
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: studyflow-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SCHOOL_SIGNUP_KEY
+        sync: false
+      - key: STATE_SIGNUP_KEY
+        sync: false
+      - key: FEDERAL_SIGNUP_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: AUTH_DEBUG_RESET
+        value: "false"
+      - key: RESET_PASSWORD_TOKEN_TTL_MINUTES
+        value: "30"
+
+databases:
+  - name: studyflow-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"

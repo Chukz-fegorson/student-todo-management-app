@@ -203,9 +203,9 @@ Academics, fees, parents and governance analytics in one system, built for Niger
 
 1. ✅ **Admin platform** (`docs/ADMIN_PAGE_PLAN.md`)
    - Phase 1 and Phase 2 complete: role, signup keys, user/school management, audit log, CSV export
-2. **Backend Phase 1: modularize the monolith**
-   - Split `server/index.js` into domain route modules (auth, tasks, courses, meetings, fees, marketplace, notifications, analytics)
-   - Introduce shared `services/` and `mappers/` layers; keep the existing API contract unchanged
+2. ✅ **Backend Phase 1: modularize the monolith**
+   - Split `server/index.js` into domain route modules (`server/routes/`) for auth, directory, courses, collaboration, notifications, tasks, analytics and system routes
+   - Existing API contract unchanged; shared `services/` and `mappers/` layers can be introduced in a future refactor
 3. **Paystack integration** — online checkout and webhooks as an **additional** payment option; the existing manual payment confirmation flow stays
 4. **Backend API tests and schema migrations**
 5. **Pilot preparation** — hardening, responsive/PWA pass, documentation

@@ -6,6 +6,10 @@ async function request(path, options = {}) {
   const token = getToken();
   let response;
 
+  const controller = new AbortController();
+  const timeoutMs = Number(options.timeoutMs) || 15000;
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method: options.method || "GET",
@@ -15,12 +19,20 @@ async function request(path, options = {}) {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error(
+        `StudyFlow backend at ${BASE_URL} is not responding. Check that the server is running and the frontend URL is allowed in CORS_ORIGINS.`
+      );
+    }
     // Surface a stable message when the API is down or blocked by the browser.
     throw new Error(
       `Cannot reach StudyFlow backend at ${BASE_URL}. Check that the server is running and CORS is configured for this frontend origin.`
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   const text = await response.text();

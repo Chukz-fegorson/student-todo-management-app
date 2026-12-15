@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { apiGet, apiPut } from "./lib/api";
+import { api, apiPut } from "./lib/api";
 import { clearAllAuth, getSession, setSession } from "./lib/storage";
 import { ROLE_LABELS } from "./lib/constants";
 import NotificationCenter from "./components/NotificationCenter";
@@ -182,7 +182,7 @@ export default function App() {
       }
 
       try {
-        const data = await apiGet("/me");
+        const data = await api("/me", { method: "GET", timeoutMs: 8000 });
         if (!active) return;
         // Backend is source of truth for freshest user profile.
         setUser(data.user);
@@ -261,7 +261,12 @@ export default function App() {
     // Friendly loading shell while auth/session bootstraps.
     return (
       <div className="loading-screen">
-        <div className="loading-spinner" />
+        <div style={{ textAlign: "center" }}>
+          <div className="loading-spinner" style={{ margin: "0 auto 1rem" }} />
+          <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
+            Connecting to StudyFlow backend...
+          </p>
+        </div>
       </div>
     );
   }

@@ -2247,14 +2247,22 @@ async function bootstrapSchema() {
   const client = await pool.connect();
   try {
     await client.query("SELECT pg_advisory_lock($1)", [727077]);
-    await bootstrapSchemaLocked();
+    await client.query("BEGIN");
+    await bootstrapSchemaLocked(client);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
   } finally {
     await client.query("SELECT pg_advisory_unlock($1)", [727077]).catch(() => {});
     client.release();
   }
 }
 
-async function bootstrapSchemaLocked() {
+async function bootstrapSchemaLocked(client) {
+  // Shadow the module-level pool so every DDL statement inside this function
+  // runs on the locked client connection (and inside the active transaction).
+  const pool = { query: (sql, params) => client.query(sql, params) };
   const schemaSql = `
     CREATE TABLE IF NOT EXISTS sf_schools (
       id UUID PRIMARY KEY,

@@ -2239,6 +2239,9 @@ async function buildStudentCgpaSummary(studentUserId, options = {}) {
   };
 }
 
+// Bump this whenever bootstrapSchemaLocked() changes so the new DDL runs.
+const SCHEMA_VERSION = "2026-12-15-v1";
+
 async function bootstrapSchema() {
   // Guard against concurrent schema bootstraps. On serverless (Vercel) many
   // instances can cold-start at once; CREATE TABLE IF NOT EXISTS and
@@ -2248,7 +2251,32 @@ async function bootstrapSchema() {
   try {
     await client.query("SELECT pg_advisory_lock($1)", [727077]);
     await client.query("BEGIN");
+
+    // Fast path: if the schema is already at the expected version, skip all DDL.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS sf_schema_version (
+        id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+        version TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    const versionResult = await client.query(
+      "SELECT version FROM sf_schema_version WHERE id = 1 LIMIT 1"
+    );
+    if (versionResult.rows[0]?.version === SCHEMA_VERSION) {
+      await client.query("COMMIT");
+      return;
+    }
+
     await bootstrapSchemaLocked(client);
+    await client.query(
+      `
+        INSERT INTO sf_schema_version (id, version, updated_at)
+        VALUES (1, $1, NOW())
+        ON CONFLICT (id) DO UPDATE SET version = $1, updated_at = NOW()
+      `,
+      [SCHEMA_VERSION]
+    );
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});

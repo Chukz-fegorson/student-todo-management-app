@@ -9,7 +9,17 @@
  * If keys are missing, push sending is silently disabled.
  */
 
-const webpush = require("web-push");
+/**
+ * Lazy-load web-push because newer versions are ESM-only and Vercel's
+ * serverless runtime throws ERR_REQUIRE_ESM when CommonJS requires them.
+ */
+let webpushModule = null;
+async function getWebPush() {
+  if (!webpushModule) {
+    webpushModule = await import("web-push");
+  }
+  return webpushModule.default || webpushModule;
+}
 
 function normalizeText(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -28,9 +38,10 @@ function isPushConfigured() {
   return cfg.publicKey.length > 0 && cfg.privateKey.length > 0;
 }
 
-function configureWebPush() {
+async function configureWebPush() {
   const cfg = getVapidConfig();
   if (!isPushConfigured()) return false;
+  const webpush = await getWebPush();
   webpush.setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
   return true;
 }
@@ -39,10 +50,9 @@ function getPushPublicKey() {
   return getVapidConfig().publicKey || null;
 }
 
-const configured = configureWebPush();
-
 async function sendPushNotification({ pool, userId, title, body, data = {} }) {
-  if (!configured || !pool || !userId) return { sent: 0, failed: 0 };
+  if (!isPushConfigured() || !pool || !userId) return { sent: 0, failed: 0 };
+  await configureWebPush();
 
   const result = await pool.query(
     `
@@ -74,6 +84,7 @@ async function sendPushNotification({ pool, userId, title, body, data = {} }) {
     };
 
     try {
+      const webpush = await getWebPush();
       await webpush.sendNotification(subscription, payload);
       sent += 1;
     } catch (error) {
@@ -89,7 +100,7 @@ async function sendPushNotification({ pool, userId, title, body, data = {} }) {
 }
 
 async function sendPushToUsers({ pool, userIds, title, body, data = {} }) {
-  if (!configured || !pool || !Array.isArray(userIds)) return { sent: 0, failed: 0 };
+  if (!isPushConfigured() || !pool || !Array.isArray(userIds)) return { sent: 0, failed: 0 };
 
   let sent = 0;
   let failed = 0;

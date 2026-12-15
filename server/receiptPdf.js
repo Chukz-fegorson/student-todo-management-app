@@ -1,8 +1,14 @@
 /**
  * PDF receipt generator for StudyFlow fee payments.
+ *
+ * pdfkit/fontkit is loaded lazily so the server can start even when
+ * fontkit is published as ESM and pdfkit still uses CommonJS require().
  */
 
-const PDFDocument = require("pdfkit");
+async function loadPdfKit() {
+  const { default: PDFDocument } = await import("pdfkit");
+  return PDFDocument;
+}
 
 function formatNaira(value) {
   return `N${Number(value || 0).toLocaleString()}`;
@@ -20,7 +26,8 @@ function formatDateTime(iso) {
   }
 }
 
-function generateFeeReceipt(payment, school) {
+async function generateFeeReceipt(payment, school) {
+  const PDFDocument = await loadPdfKit();
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 50 });
     const chunks = [];
